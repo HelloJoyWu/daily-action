@@ -1,0 +1,4 @@
+# macOS / Windows 一律以 LF 存放於 Git，避免換行差異造成整份檔案 diff
+* text=auto eol=lf
+*.png binary
+*.ico binary

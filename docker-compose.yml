@@ -1,0 +1,31 @@
+# 開發用 MariaDB。啟動：docker compose up -d
+# 版本與 M0 實測環境相同（MariaDB 10.11 LTS）
+services:
+  mariadb:
+    image: mariadb:10.11
+    container_name: worklog-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: worklog-root
+      MARIADB_DATABASE: worklog
+      MARIADB_USER: worklog
+      MARIADB_PASSWORD: worklog
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+    ports:
+      # 只綁定本機，不對區網開放
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - worklog-mariadb-data:/var/lib/mysql
+      - ./docker/mariadb-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  worklog-mariadb-data:

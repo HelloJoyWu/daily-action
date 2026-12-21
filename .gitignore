@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.angular/
+*.log
+.env
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+# 官方假日 CSV 由使用者自行下載，不進版控（見 data/holidays/README.md）
+data/holidays/*.csv
