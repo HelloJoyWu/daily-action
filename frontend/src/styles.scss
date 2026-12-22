@@ -151,3 +151,19 @@ a {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/** 工作類型的顏色方塊 */
+.type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  &::before {
+    content: '';
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--type-color, var(--control));
+  }
+}

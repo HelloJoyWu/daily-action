@@ -18,15 +18,16 @@ describe('App 外框與路由', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect([...el.querySelectorAll('nav a')].map((a) => a.textContent)).toEqual([
+      '工作',
       '工作類型',
       '系統狀態',
     ]);
     expect(el.querySelector('time')?.textContent).toMatch(/^\d{4}-\d\d-\d\d$/);
   });
 
-  it('未知網址導到工作類型', async () => {
+  it('未知網址導到工作清單', async () => {
     const harness = await RouterTestingHarness.create('/nope');
-    TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/v1.1/work-types');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('工作類型');
+    TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/v1.1/works');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('工作');
   });
 });

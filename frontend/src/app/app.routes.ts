@@ -1,10 +1,14 @@
 import { Routes } from '@angular/router';
 import { StatusPage } from './pages/status/status-page';
+import { WorkFormPage } from './pages/work-form/work-form-page';
 import { WorkTypesPage } from './pages/work-types/work-types-page';
+import { WorksPage } from './pages/works/works-page';
 
 export const routes: Routes = [
+  { path: 'works', component: WorksPage, title: '工作｜日有作為' },
+  { path: 'works/new', component: WorkFormPage, title: '新增工作｜日有作為' },
+  { path: 'works/:id/edit', component: WorkFormPage, title: '修改工作｜日有作為' },
   { path: 'work-types', component: WorkTypesPage, title: '工作類型｜日有作為' },
   { path: 'status', component: StatusPage, title: '系統狀態｜日有作為' },
-  // 工作清單完成後，首頁改為工作清單
-  { path: '**', redirectTo: 'work-types' },
+  { path: '**', redirectTo: 'works' },
 ];

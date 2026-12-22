@@ -40,6 +40,44 @@ export interface WorkType {
 
 export type WorkTypeInput = Pick<WorkType, 'name' | 'color'>;
 
+export type WorkStatus = 'IN_PROGRESS' | 'COMPLETED';
+export type OutputMode = 'ADD' | 'UPDATE';
+
+export const OUTPUT_MODE_LABEL: Record<OutputMode, string> = { ADD: '新增', UPDATE: '更新' };
+export const WORK_STATUS_LABEL: Record<WorkStatus, string> = {
+  IN_PROGRESS: '進行中',
+  COMPLETED: '已完成',
+};
+
+export interface WorkInput {
+  workTypeId: string;
+  title: string;
+  /** 原始預估天數；排程增減不會改變它 */
+  estimatedDurationDays: number;
+  outputModes: OutputMode[];
+  /** 候選開始日：只是自動排程的起點，不是實際排程 */
+  startDate: string | null;
+}
+
+export interface Work extends WorkInput {
+  id: string;
+  status: WorkStatus;
+  completedAt: string | null;
+  version: number;
+  plannedDateCount: number;
+  hasSchedule: boolean;
+  firstPlannedDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkFilter {
+  page: number;
+  pageSize: number;
+  status?: WorkStatus;
+  workTypeId?: string;
+}
+
 /** 後端允許的每頁上限 */
 const MAX_PAGE_SIZE = 100;
 
@@ -80,5 +118,31 @@ export class ApiService {
 
   deleteWorkType(id: string): Observable<void> {
     return this.http.delete<void>(`${API_BASE}/work-types/${id}`);
+  }
+
+  works({ page, pageSize, status, workTypeId }: WorkFilter): Observable<Page<Work>> {
+    return this.http.get<Page<Work>>(`${API_BASE}/works`, {
+      params: { page, pageSize, ...(status && { status }), ...(workTypeId && { workTypeId }) },
+    });
+  }
+
+  /** 進行中、完全沒有有效排程的工作 */
+  unscheduledWorks(pageSize: number): Observable<Page<Work>> {
+    return this.http.get<Page<Work>>(`${API_BASE}/works/unscheduled`, {
+      params: { page: 1, pageSize },
+    });
+  }
+
+  work(id: string): Observable<Work> {
+    return this.http.get<Work>(`${API_BASE}/works/${id}`);
+  }
+
+  createWork(input: WorkInput): Observable<Work> {
+    return this.http.post<Work>(`${API_BASE}/works`, input);
+  }
+
+  /** version 為載入時的版本；期間被別處修改會回 409 VERSION_CONFLICT */
+  updateWork(id: string, version: number, input: WorkInput): Observable<Work> {
+    return this.http.patch<Work>(`${API_BASE}/works/${id}`, { version, ...input });
   }
 }

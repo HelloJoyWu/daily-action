@@ -1,0 +1,139 @@
+<main class="page narrow">
+  <a class="back" [routerLink]="router.parseUrl(backUrl)">返回工作</a>
+  <h1>{{ heading() }}</h1>
+
+  @if (loadError(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+    <button type="button" class="btn retry" (click)="load()">重新載入</button>
+  } @else if (types(); as list) {
+    @if (!list.length) {
+      <p class="card empty">
+        建立工作前，要先有工作類型。<a routerLink="/work-types">新增工作類型</a>
+      </p>
+    } @else {
+      @if (work()?.status === 'COMPLETED') {
+        <p class="note">這項工作已經完成。內容還是可以改，狀態和日期不會變。</p>
+      }
+      <form class="card" novalidate (submit)="save($event)">
+        <div class="stack">
+          <label for="title">工作名稱</label>
+          <input
+            id="title"
+            class="field"
+            type="text"
+            autocomplete="off"
+            [value]="value().title"
+            [attr.aria-invalid]="!!errors().title"
+            [attr.aria-describedby]="errors().title ? 'title-error' : null"
+            (input)="set('title', $event)"
+          />
+          @if (errors().title; as message) {
+            <p id="title-error" class="error" role="alert">{{ message }}</p>
+          }
+        </div>
+
+        <div class="stack">
+          <label for="type">工作類型</label>
+          <select
+            id="type"
+            class="field"
+            [attr.aria-invalid]="!!errors().workTypeId"
+            [attr.aria-describedby]="errors().workTypeId ? 'type-error' : null"
+            (change)="set('workTypeId', $event)"
+          >
+            <option value="" disabled [selected]="!value().workTypeId">請選擇</option>
+            @for (t of list; track t.id) {
+              <option [value]="t.id" [selected]="value().workTypeId === t.id">{{ t.name }}</option>
+            }
+          </select>
+          @if (errors().workTypeId; as message) {
+            <p id="type-error" class="error" role="alert">{{ message }}</p>
+          }
+        </div>
+
+        <fieldset [attr.aria-describedby]="errors().outputModes ? 'modes-error' : null">
+          <legend>輸出性質（可複選）</legend>
+          <div class="choices">
+            @for (m of modes; track m[0]) {
+              <label class="field choice" [attr.aria-invalid]="!!errors().outputModes">
+                <input
+                  type="checkbox"
+                  [id]="'mode-' + m[0]"
+                  [checked]="value().outputModes.includes(m[0])"
+                  (change)="toggleMode(m[0], $event)"
+                />
+                {{ m[1] }}
+              </label>
+            }
+          </div>
+          @if (errors().outputModes; as message) {
+            <p id="modes-error" class="error" role="alert">{{ message }}</p>
+          }
+        </fieldset>
+
+        <div class="stack">
+          <label for="days">原始預估天數</label>
+          <div class="with-unit">
+            <input
+              id="days"
+              class="field"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              [value]="value().days"
+              [attr.aria-invalid]="!!errors().days"
+              [attr.aria-describedby]="errors().days ? 'days-error days-hint' : 'days-hint'"
+              (input)="set('days', $event)"
+            />
+            天
+          </div>
+          @if (errors().days; as message) {
+            <p id="days-error" class="error" role="alert">{{ message }}</p>
+          }
+          <p id="days-hint" class="hint">
+            {{
+              work()?.hasSchedule
+                ? '改這個數字，已排的日期不會跟著變。'
+                : '之後調整排程，這個數字不會跟著變。'
+            }}
+          </p>
+        </div>
+
+        <div class="stack">
+          <label for="start">想從哪天開始（選填）</label>
+          <input
+            id="start"
+            class="field"
+            type="date"
+            min="1000-01-01"
+            max="9999-12-31"
+            [value]="value().startDate"
+            [attr.aria-invalid]="!!errors().startDate"
+            [attr.aria-describedby]="errors().startDate ? 'start-error start-hint' : 'start-hint'"
+            (input)="set('startDate', $event)"
+          />
+          @if (errors().startDate; as message) {
+            <p id="start-error" class="error" role="alert">{{ message }}</p>
+          }
+          <p id="start-hint" class="hint">只是自動排程的起點，儲存後不會直接排日期。</p>
+        </div>
+
+        @if (saveError(); as message) {
+          <div class="save-error">
+            <p class="error" role="alert">{{ message }}</p>
+            @if (conflict()) {
+              <button type="button" class="btn" (click)="load()">放棄我的修改，載入最新內容</button>
+            }
+          </div>
+        }
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">儲存</button>
+          <a class="btn" [routerLink]="router.parseUrl(backUrl)">取消</a>
+        </div>
+      </form>
+    }
+  } @else {
+    <p>載入中…</p>
+  }
+</main>

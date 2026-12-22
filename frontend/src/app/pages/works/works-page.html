@@ -1,0 +1,163 @@
+<main class="page">
+  <div class="top">
+    <h1>工作</h1>
+    <a class="btn btn-primary" routerLink="/works/new">新增工作</a>
+  </div>
+
+  @if (error(); as message) {
+    <div class="load-error">
+      <p class="error" role="alert">{{ message }}</p>
+      <button type="button" class="btn" (click)="reload()">重新載入</button>
+    </div>
+  }
+
+  @if (unscheduled(); as un) {
+    @if (un.total) {
+      <section aria-labelledby="unscheduled-title">
+        <div class="section-title">
+          <h2 id="unscheduled-title">還沒排日期</h2>
+          <span class="count">{{ un.total }} 項</span>
+        </div>
+        <ul class="cards">
+          @for (w of un.items; track w.id) {
+            @let type = typeById().get(w.workTypeId);
+            <li class="card">
+              <a
+                class="title"
+                [routerLink]="['/works', w.id, 'edit']"
+                [state]="{ from: router.url }"
+                >{{ w.title }}</a
+              >
+              <div class="meta">
+                <span class="type-chip" [style.--type-color]="type?.color">{{ type?.name }}</span>
+                <span>預估 {{ w.estimatedDurationDays }} 天</span>
+                <span>{{ w.startDate ? '想從 ' + w.startDate + ' 開始' : '未填開始日' }}</span>
+              </div>
+            </li>
+          }
+        </ul>
+        @if (un.items.length < un.total && un.pageSize < 100) {
+          <button type="button" class="btn" (click)="showAllUnscheduled()">
+            {{ un.total > 100 ? '顯示前 100 項' : '顯示全部 ' + un.total + ' 項' }}
+          </button>
+        }
+      </section>
+    }
+  }
+
+  <section aria-labelledby="all-title">
+    <div class="top">
+      <h2 id="all-title">所有工作</h2>
+      <div class="filters">
+        <label>
+          狀態
+          <select class="field" (change)="setFilter('status', $event)">
+            <option value="" [selected]="!filter().status">全部</option>
+            @for (s of statuses; track s) {
+              <option [value]="s" [selected]="filter().status === s">{{ statusLabel[s] }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          類型
+          <select class="field" (change)="setFilter('type', $event)">
+            <option value="" [selected]="!filter().workTypeId">全部</option>
+            @for (t of types(); track t.id) {
+              <option [value]="t.id" [selected]="filter().workTypeId === t.id">{{ t.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+    </div>
+
+    @if (works(); as page) {
+      @if (page.items.length) {
+        <div class="card table-box">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">工作</th>
+                <th scope="col">類型</th>
+                <th scope="col">輸出性質</th>
+                <th scope="col" class="num">原始預估</th>
+                <th scope="col" class="num">已排</th>
+                <th scope="col">最早排程日</th>
+                <th scope="col">狀態</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (w of page.items; track w.id) {
+                @let type = typeById().get(w.workTypeId);
+                <tr>
+                  <th scope="row">
+                    <a [routerLink]="['/works', w.id, 'edit']" [state]="{ from: router.url }">{{
+                      w.title
+                    }}</a>
+                  </th>
+                  <td>
+                    <span class="type-chip" [style.--type-color]="type?.color">{{
+                      type?.name
+                    }}</span>
+                  </td>
+                  <td>{{ modes(w) }}</td>
+                  <td class="num">{{ w.estimatedDurationDays }} 天</td>
+                  @if (w.hasSchedule) {
+                    <td class="num">{{ w.plannedDateCount }} 天</td>
+                    <td>{{ w.firstPlannedDate }}</td>
+                  } @else {
+                    <td class="num none">未排</td>
+                    <td class="none">無</td>
+                  }
+                  <td>
+                    <span [class.done]="w.status === 'COMPLETED'">{{ statusLabel[w.status] }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (page.total) {
+        <p class="card empty">
+          這一頁沒有資料。<a
+            [routerLink]="[]"
+            [queryParams]="{ page: null }"
+            queryParamsHandling="merge"
+            >回第一頁</a
+          >
+        </p>
+      } @else if (filtered()) {
+        <p class="card empty">沒有符合條件的工作。<a routerLink="/works">清除條件</a></p>
+      } @else {
+        <p class="card empty">還沒有工作。<a routerLink="/works/new">新增第一項工作</a></p>
+      }
+      <div class="pager">
+        <span>共 {{ page.total }} 項</span>
+        @if (pageCount() > 1) {
+          <nav aria-label="分頁">
+            @if (page.page > 1) {
+              <a
+                class="btn"
+                [routerLink]="[]"
+                [queryParams]="{ page: page.page === 2 ? null : page.page - 1 }"
+                queryParamsHandling="merge"
+                >上一頁</a
+              >
+            }
+            <span>第 {{ page.page }} 頁，共 {{ pageCount() }} 頁</span>
+            @if (page.page < pageCount()) {
+              <a
+                class="btn"
+                [routerLink]="[]"
+                [queryParams]="{ page: page.page + 1 }"
+                queryParamsHandling="merge"
+                >下一頁</a
+              >
+            }
+          </nav>
+        }
+      </div>
+    } @else if (!error()) {
+      <p>載入中…</p>
+    }
+  </section>
+</main>
