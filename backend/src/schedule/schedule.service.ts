@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { AppError, ValidationError } from '../common/app-error';
 import { DB_NOW } from '../common/db-error';
 import type { Page } from '../common/pagination';
@@ -10,7 +10,6 @@ import {
   PlannedDate,
   PlannedDateCancelReason,
   PlannedDateSource,
-  PlannedDateState,
 } from '../entities/planned-date.entity';
 import { Work } from '../entities/work.entity';
 import { HolidayCalendarService } from '../holiday/holiday-calendar.service';
@@ -24,6 +23,11 @@ import {
 } from '../work/work-access';
 import { computeAutoSchedule } from './auto-schedule';
 import {
+  cancelPlannedDates,
+  chunks,
+  findActivePlannedDates,
+} from './planned-dates';
+import {
   PlannedDateResponse,
   SaveScheduleDto,
   SaveScheduleResponse,
@@ -33,8 +37,6 @@ import {
   ScheduleQueryDto,
   toPlannedDateResponse,
 } from './schedule.dto';
-
-const BATCH = 1000;
 
 /** 交易內已鎖定的假日資料，以及「畫面看到的版本」與目前版本的比對 */
 interface LockedCalendar {
@@ -51,10 +53,6 @@ type NewDate = Pick<
   | 'unverifiedConfirmed'
   | 'calendarVersionId'
 >;
-
-function* chunks<T>(items: T[]): Generator<T[]> {
-  for (let i = 0; i < items.length; i += BATCH) yield items.slice(i, i + BATCH);
-}
 
 const unprocessable = (code: string, message: string, dates?: string[]) =>
   new AppError(
@@ -117,7 +115,7 @@ export class ScheduleService {
           return { versionId, holidays };
         },
       );
-      const active = await this.findActive(em, workId);
+      const active = await findActivePlannedDates(em, workId);
       const next = new Set(dates);
       return {
         workId,
@@ -148,7 +146,7 @@ export class ScheduleService {
       // 必須在任何一般讀取之前鎖齊所有年度：一般讀取會固定快照，
       // 之後若等到新匯入的版本，會讀不到它的假日內容
       const calendar = await this.lockCalendar(em, dto);
-      const active = await this.findActive(em, workId);
+      const active = await findActivePlannedDates(em, workId);
 
       let target: Set<string>;
       let added: NewDate[];
@@ -180,14 +178,18 @@ export class ScheduleService {
 
       const removed = active.filter((p) => !target.has(p.date));
       if (removed.length || added.length) {
-        await this.cancel(em, removed);
+        await cancelPlannedDates(
+          em,
+          removed,
+          PlannedDateCancelReason.USER_REMOVED,
+        );
         await this.insert(em, workId, added);
         // 排程不在 work 表內，仍須更新 Work 讓 version 剛好加 1
         await em.getRepository(Work).update(workId, { updatedAt: DB_NOW });
       }
       return {
         work: await getWorkResponse(em, workId),
-        activePlannedDates: (await this.findActive(em, workId)).map(
+        activePlannedDates: (await findActivePlannedDates(em, workId)).map(
           toPlannedDateResponse,
         ),
       };
@@ -339,30 +341,6 @@ export class ScheduleService {
       );
     }
     return added;
-  }
-
-  private findActive(
-    em: EntityManager,
-    workId: string,
-  ): Promise<PlannedDate[]> {
-    return em.getRepository(PlannedDate).find({
-      where: { workId, state: PlannedDateState.ACTIVE },
-      order: { date: 'ASC' },
-    });
-  }
-
-  private async cancel(em: EntityManager, rows: PlannedDate[]): Promise<void> {
-    for (const batch of chunks(rows)) {
-      await em.getRepository(PlannedDate).update(
-        { id: In(batch.map((p) => p.id)) },
-        {
-          state: PlannedDateState.CANCELLED,
-          cancelReason: PlannedDateCancelReason.USER_REMOVED,
-          cancelledAt: DB_NOW,
-          updatedAt: DB_NOW,
-        },
-      );
-    }
   }
 
   private async insert(

@@ -90,6 +90,11 @@ export class UpdateWorkDto extends VersionDto {
   startDate?: string | null;
 }
 
+export class UpdateWorkStatusDto extends VersionDto {
+  @IsEnum(WorkStatus)
+  status!: WorkStatus;
+}
+
 export class WorkListQueryDto extends PageQueryDto {
   @IfProvided()
   @IsEnum(WorkStatus)
