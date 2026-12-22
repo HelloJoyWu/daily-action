@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { buildDataSourceOptions } from './config/database.config';
 import { HealthController } from './health/health.controller';
 import { HolidayModule } from './holiday/holiday.module';
+import { ScheduleModule } from './schedule/schedule.module';
 import { WorkTypeModule } from './work-type/work-type.module';
 import { WorkModule } from './work/work.module';
 
@@ -16,6 +17,7 @@ import { WorkModule } from './work/work.module';
     HolidayModule,
     WorkTypeModule,
     WorkModule,
+    ScheduleModule,
   ],
   controllers: [HealthController],
 })

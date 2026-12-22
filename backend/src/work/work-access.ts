@@ -3,7 +3,7 @@ import { EntityManager, In } from 'typeorm';
 import { AppError } from '../common/app-error';
 import { PlannedDate, PlannedDateState } from '../entities/planned-date.entity';
 import { WorkOutputMode } from '../entities/work-output-mode.entity';
-import { Work } from '../entities/work.entity';
+import { Work, WorkStatus } from '../entities/work.entity';
 import type { WorkResponse } from './work.dto';
 
 export const workNotFound = () =>
@@ -22,6 +22,11 @@ export async function lockWork(
     where: { id },
     lock: { mode: 'pessimistic_write' },
   });
+  return assertVersion(work, version);
+}
+
+/** 不存在（含已刪除）回 404，版本過期回 409 */
+export function assertVersion(work: Work | null, version: number): Work {
   if (!work) throw workNotFound();
   if (work.version !== version) {
     throw new AppError(
@@ -32,6 +37,17 @@ export async function lockWork(
     );
   }
   return work;
+}
+
+/** 已完成的工作必須先重新開啟，才能預覽或修改排程（DEC-03d） */
+export function assertSchedulable(work: Work): void {
+  if (work.status === WorkStatus.COMPLETED) {
+    throw new AppError(
+      'WORK_COMPLETED',
+      '工作已完成，請先重新開啟再調整排程',
+      HttpStatus.CONFLICT,
+    );
+  }
 }
 
 /** 組合回應；呼叫端須在交易內執行，讓工作與排程統計來自同一個快照 */

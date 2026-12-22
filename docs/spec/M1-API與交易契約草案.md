@@ -99,7 +99,7 @@ WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白�
 - AUTO：只替換 startDate 當天及之後的 ACTIVE 日期；早於 startDate 的 ACTIVE 日期一律保留原列，不論來源，也不得放入 dates（M1-D3）。
 - 目標集合：MANUAL 為 dates；AUTO 為「早於 startDate 的既有 ACTIVE 日期」加上 dates。
 - dates 不得重複，最大長度 65535（技術限制）。
-- mode 為 AUTO 或 MANUAL，套用於本次新增日期。既有保留日期的 source、版本與確認旗標不變；不可藉重送覆寫其歷史。
+- mode 為 AUTO 或 MANUAL，套用於本次新增日期。既有保留日期的 source、版本與確認旗標不變；不可藉重送覆寫其歷史；請求中對這些日期附帶的旗標不採用。
 - AUTO 另必填 `startDate,estimatedDurationDays`，dates 必須與伺服器從 startDate 重新計算的結果完全相同，保留日期不計入 estimatedDurationDays，因此儲存後 plannedDateCount 可大於該值；新增列 source=AUTO、兩確認旗標 false、calendarVersionId 必填。此參數不改寫 Work。
 - MANUAL 新增日期：完整資料且非候選工作日需 holidayOverride=true；缺年度資料需 unverifiedConfirmed=true。若缺資料日又是週末，兩個旗標都必須 true。完整資料的正常工作日不要求確認。
 - calendarVersions 必須涵蓋所有需檢核年度；缺年度以 versionId=null 表示。儲存時若目前完整啟用版本與預覽／確認時不同，回傳 409 CALENDAR_CHANGED，要求重新顯示檢核結果並確認。
@@ -125,7 +125,7 @@ WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白�
 - 鎖定 Work 必須是交易內第一個查詢；在此之前的一般讀取會固定舊快照，使後續子資料讀取過期（評審 R3）。
 - 同一 Work 的基本資料、排程、完成、重新開啟、刪除都採相同鎖定規約；有實際變更的成功交易只增加一次 version。完全相同的排程 PUT 不增加版本。TypeORM 每次 UPDATE work 都會自動加版本，只改子資料則不會；因此每個有變更的交易須恰好執行一次 UPDATE work（評審 R4）。
 - 建立工作與 outputModes 同一交易；任何失敗不得留下無輸出性質的工作。修改 outputModes 的刪除／插入與 Work 更新同一交易。
-- AUTO／手動新增日期的版本檢核與寫入須使用同一 transaction manager。版本選擇與假日資料採一致快照；以 calendarVersions 與目前版本比較，匯入同時發生時結果必須可對應單一驗證快照。鎖定策略：取得 Work 鎖後，以 `active_year IN (...) ORDER BY active_year LOCK IN SHARE MODE` 讀取所有需檢核年度的啟用版本，持有至 commit；缺資料年度也要納入查詢，以阻擋同時匯入。`loadCalendarOrThrow` 與 `getCoverage` 須改為可接受交易的 EntityManager，不得在排程儲存交易中使用現有的交易外版本（評審 R2）。預覽不需鎖定。
+- AUTO／手動新增日期的版本檢核與寫入須使用同一 transaction manager。版本選擇與假日資料採一致快照；以 calendarVersions 與目前版本比較，匯入同時發生時結果必須可對應單一驗證快照。鎖定策略：取得 Work 鎖後，以 `active_year IN (...) ORDER BY active_year LOCK IN SHARE MODE` 讀取所有需檢核年度的啟用版本，持有至 commit；缺資料年度也要納入查詢，以阻擋同時匯入，因此交易須為 REPEATABLE READ。所有年度必須在 Work 鎖之後、任何一般讀取之前一次鎖齊；否則等待匯入後會沿用舊快照，讀不到新版本的假日內容。`loadCalendarOrThrow` 與 `getCoverage` 須改為可接受交易的 EntityManager，不得在排程儲存交易中使用現有的交易外版本（評審 R2）。預覽不需鎖定。
 - 複數資源鎖定順序固定：Work → 按年度升序的假日版本；匯入流程若需相同資源必須遵守一致順序。
 - 任一檢核、唯一鍵、外鍵或子資料寫入失敗，整筆 rollback。死鎖／鎖逾時須 rollback，回傳可重試錯誤，不可回傳成功或部分結果。
 - POST 建立不承諾網路重送去重；失去回應時先查詢，不應盲目重送建立。PATCH／PUT 以 version 防止重複造成額外變更；DELETE 重送已刪除 ID 回 404。

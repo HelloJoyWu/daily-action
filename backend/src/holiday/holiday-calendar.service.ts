@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { createHash, randomUUID } from 'node:crypto';
-import { DataSource, In } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { HolidayDataIncompleteError } from '../common/app-error';
 import { yearsBetween } from '../common/taiwan-date';
 import { HolidayCalendarDay } from '../entities/holiday-calendar-day.entity';
@@ -163,6 +163,40 @@ export class HolidayCalendarService {
   async findMissingYears(start: string, end: string): Promise<number[]> {
     const coverage = await this.getCoverage(yearsBetween(start, end));
     return coverage.filter((c) => !c.available).map((c) => c.year);
+  }
+
+  /**
+   * 各年度目前啟用的完整版本；沒有資料的年度不會出現在結果中。
+   *
+   * lock=true 時加共享鎖直到交易結束，包含目前沒有資料的年度，
+   * 避免檢核之後、寫入之前有新版本匯入。
+   */
+  async findActiveVersions(
+    em: EntityManager,
+    years: number[],
+    { lock }: { lock: boolean },
+  ): Promise<Map<number, string>> {
+    if (!years.length) return new Map();
+    const rows = await em.query<{ id: string; year: number }[]>(
+      `SELECT id, active_year AS year FROM holiday_calendar_version
+       WHERE active_year IN (${years.map(() => '?').join(',')})
+       ORDER BY active_year ${lock ? 'LOCK IN SHARE MODE' : ''}`,
+      years,
+    );
+    return new Map(rows.map((r) => [r.year, r.id]));
+  }
+
+  /** 指定版本中官方標示放假的日期（版本內容匯入後不會再改變） */
+  async loadHolidays(
+    em: EntityManager,
+    versionIds: string[],
+  ): Promise<Set<string>> {
+    if (!versionIds.length) return new Set();
+    const rows = await em.getRepository(HolidayCalendarDay).find({
+      select: { date: true },
+      where: { versionId: In(versionIds), isHoliday: true },
+    });
+    return new Set(rows.map((r) => r.date));
   }
 
   /**
