@@ -1,6 +1,6 @@
 # M1 API 與交易契約草案
 
-狀態：SA 草案；PO 已於 2026-12-22 確認下列三項決策，技術評審尚未完成，尚未開放 M1 全面開工。日期：2026-12-22。
+狀態：SA 草案；PO 已於 2026-12-22 確認下列三項決策，技術評審已完成並納入本文件，見 `../qa/M1-契約技術評審.md`。程式尚未實作。日期：2026-12-22。
 
 ## PO 決策（2026-12-22 確認）
 
@@ -35,6 +35,7 @@ M1 包含工作類型、工作基本資料、排程、完成／重新開啟、�
 - Work 回應：`id,workTypeId,title,estimatedDurationDays,startDate,status,completedAt,outputModes,version,plannedDateCount,hasSchedule,firstPlannedDate,createdAt,updatedAt`。
 - PlannedDate 回應：`id,date,state,source,holidayOverride,unverifiedConfirmed,calendarVersionId,cancelReason,cancelledAt`。
 - 成功單筆直接回傳 DTO；清單回傳 `{items,page,pageSize,total}`。page 預設 1，pageSize 預設 20、最大 100。總數與頁面使用相同讀取快照。
+- JSON 請求上限設為 8 MB；框架預設 100 KB 無法容納 65535 筆日期（評審 R5）。
 - 錯誤統一 `{code,message,details?}`；欄位錯誤放 `details.fields`。不得回傳 SQL 或資料庫連線資訊。
 
 ## 工作類型
@@ -48,7 +49,7 @@ M1 包含工作類型、工作基本資料、排程、完成／重新開啟、�
 
 WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白後必須非空且最多 50 個 Unicode 碼點；保存修剪結果，大小寫不另轉換。color 為 `#RRGGBB`，可接受大小寫十六進位並統一存大寫。
 
-名稱唯一性在服務層正規化並由資料庫唯一鍵兜底。SA 提案保留現有資料庫定序；需補測非英文名稱的相等行為，避免宣稱它只有英文大小寫折疊效果。既有名稱須先檢查修剪後碰撞，再決定資料清理或新增 migration，不可直接覆寫。
+名稱唯一性在服務層修剪後，由資料庫唯一鍵兜底。不沿用現有 `utf8mb4_unicode_ci` 唯一鍵，因其會誤判不同名稱為重複（評審 R1）。M1 須新增 migration：以 `LOWER(name)` 產生 `utf8mb4_bin` 生成欄位 `name_key` 並建立唯一鍵，取代 `uq_work_type_name`；不修改既有 migration。執行前須檢查既有名稱修剪後是否碰撞，不可直接覆寫。
 
 刪除與新工作引用的競態以資料庫外鍵兜底；被軟刪除工作引用也禁止刪除。工作類型同時修改暫採最後成功交易的值；若原規格要求版本控制，須補入契約。
 
@@ -102,7 +103,7 @@ WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白�
 - AUTO 另必填 `startDate,estimatedDurationDays`，dates 必須與伺服器從 startDate 重新計算的結果完全相同，保留日期不計入 estimatedDurationDays，因此儲存後 plannedDateCount 可大於該值；新增列 source=AUTO、兩確認旗標 false、calendarVersionId 必填。此參數不改寫 Work。
 - MANUAL 新增日期：完整資料且非候選工作日需 holidayOverride=true；缺年度資料需 unverifiedConfirmed=true。若缺資料日又是週末，兩個旗標都必須 true。完整資料的正常工作日不要求確認。
 - calendarVersions 必須涵蓋所有需檢核年度；缺年度以 versionId=null 表示。儲存時若目前完整啟用版本與預覽／確認時不同，回傳 409 CALENDAR_CHANGED，要求重新顯示檢核結果並確認。
-- 新增手動列使用交易內檢核的完整版本；缺資料時 calendarVersionId=null。多餘、矛盾的旗標須拒絕，不由伺服器替使用者假定已確認。
+- 新增手動列使用交易內檢核的完整版本；缺資料時 calendarVersionId=null。多餘、矛盾的旗標須拒絕（400 VALIDATION_ERROR），不由伺服器替使用者假定已確認。同一請求同時缺兩種確認時，先回 UNVERIFIED_CONFIRMATION_REQUIRED。
 - 成功 200 回傳 `{work,activePlannedDates}`，ACTIVE 日期依日期升序。
 - AUTO 時，startDate 當天及之後的既有手動日期若不在 dates 內，同樣取消；若在 dates 內則保留原列與其 MANUAL 來源。此為 SA 依 M1-D3 的預設處理，PO 可另行調整。
 - 原 ACTIVE 且仍在目標集合：保留原列；原 ACTIVE 不在目標集合：改 CANCELLED、USER_REMOVED、設定 cancelledAt；新加入：插入新 UUID。歷史 CANCELLED 不重新啟用。
@@ -121,9 +122,10 @@ WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白�
 ## 交易、競態與失敗恢復
 
 - Work 的每個寫入交易先以主鍵取得 pessimistic write lock，確認未刪除與 version 相符，再讀取／修改子資料。不得只依賴 ORM VersionColumn 自動阻擋過期更新。
-- 同一 Work 的基本資料、排程、完成、重新開啟、刪除都採相同鎖定規約；有實際變更的成功交易只增加一次 version。完全相同的排程 PUT 不增加版本。
+- 鎖定 Work 必須是交易內第一個查詢；在此之前的一般讀取會固定舊快照，使後續子資料讀取過期（評審 R3）。
+- 同一 Work 的基本資料、排程、完成、重新開啟、刪除都採相同鎖定規約；有實際變更的成功交易只增加一次 version。完全相同的排程 PUT 不增加版本。TypeORM 每次 UPDATE work 都會自動加版本，只改子資料則不會；因此每個有變更的交易須恰好執行一次 UPDATE work（評審 R4）。
 - 建立工作與 outputModes 同一交易；任何失敗不得留下無輸出性質的工作。修改 outputModes 的刪除／插入與 Work 更新同一交易。
-- AUTO／手動新增日期的版本檢核與寫入須使用同一 transaction manager。版本選擇與假日資料採一致快照；以 calendarVersions 與目前版本比較，匯入同時發生時結果必須可對應單一驗證快照。Developer 必須在實作評審證明隔離與鎖定策略，不得把交易外 coverage 當成交易內保證。
+- AUTO／手動新增日期的版本檢核與寫入須使用同一 transaction manager。版本選擇與假日資料採一致快照；以 calendarVersions 與目前版本比較，匯入同時發生時結果必須可對應單一驗證快照。鎖定策略：取得 Work 鎖後，以 `active_year IN (...) ORDER BY active_year LOCK IN SHARE MODE` 讀取所有需檢核年度的啟用版本，持有至 commit；缺資料年度也要納入查詢，以阻擋同時匯入。`loadCalendarOrThrow` 與 `getCoverage` 須改為可接受交易的 EntityManager，不得在排程儲存交易中使用現有的交易外版本（評審 R2）。預覽不需鎖定。
 - 複數資源鎖定順序固定：Work → 按年度升序的假日版本；匯入流程若需相同資源必須遵守一致順序。
 - 任一檢核、唯一鍵、外鍵或子資料寫入失敗，整筆 rollback。死鎖／鎖逾時須 rollback，回傳可重試錯誤，不可回傳成功或部分結果。
 - POST 建立不承諾網路重送去重；失去回應時先查詢，不應盲目重送建立。PATCH／PUT 以 version 防止重複造成額外變更；DELETE 重送已刪除 ID 回 404。
@@ -139,6 +141,7 @@ WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白�
 | 409 | VERSION_CONFLICT | Work 版本過期；details.currentVersion |
 | 409 | WORK_COMPLETED | 已完成工作操作排程 |
 | 409 | CALENDAR_CHANGED | 官方資料版本改變 |
+| 413 | PAYLOAD_TOO_LARGE | 請求內容超過上限 |
 | 422 | HOLIDAY_DATA_INCOMPLETE | AUTO 缺完整年度資料；details.missingYears |
 | 422 | HOLIDAY_OVERRIDE_REQUIRED | 手動非工作日缺確認；details.dates |
 | 422 | UNVERIFIED_CONFIRMATION_REQUIRED | 手動缺資料日未確認；details.dates |
@@ -151,7 +154,7 @@ WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白�
 ## 交付閘門與待核對事項
 
 - 原始規格未取得，PO 已接受重建基線（M1-D1）；仍不得宣稱此草案保留全部 V1.1 需求。檢索範圍與結果見 `../qa/M1-契約審查與驗收案例.md`。
-- 本次 SA 新定細節須經契約評審；特別是 AUTO 對起始日後手動日期的處理、既有定序的非英文唯一性、日期範圍、列表排序與無版本 WorkType 修改。
+- 技術評審結論已納入。以下 SA 預設仍可由 PO 調整： AUTO 對起始日後手動日期的處理、日期範圍、列表排序與無版本 WorkType 修改。
 - A5、A6、A8 留 M2 前確認；不影響本文件規定的 DailyRecord 不變性。
 - Developer 應以後續 commit 更新過時註解、補 migration 差異與交易設計；本次只建立 SA／QA 文件。
 - QA 案例見 `../qa/M1-契約審查與驗收案例.md`；所有新增流程維持 Not Run。
