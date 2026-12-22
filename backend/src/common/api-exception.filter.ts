@@ -7,7 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { QueryFailedError } from 'typeorm';
+import { DB_ERRNO, dbErrno } from './db-error';
 
 export interface ApiErrorBody {
   code: string;
@@ -20,8 +20,11 @@ interface MappedError {
   body: ApiErrorBody;
 }
 
-/** 1205 = 鎖等待逾時、1213 = 死鎖；交易由 TypeORM rollback 後可安全重試 */
-const RETRYABLE_DB_ERRNO = new Set([1205, 1213]);
+/** 交易由 TypeORM rollback 後可安全重試 */
+const RETRYABLE_DB_ERRNO = new Set<number | null>([
+  DB_ERRNO.LOCK_WAIT_TIMEOUT,
+  DB_ERRNO.DEADLOCK,
+]);
 
 const MESSAGE_BY_STATUS: Record<number, [code: string, message: string]> = {
   400: ['VALIDATION_ERROR', '請求格式不正確'],
@@ -57,20 +60,14 @@ export function mapException(exception: unknown): MappedError {
       return { status, body };
     }
     if (status < 500) return fromStatus(status);
-  } else if (exception instanceof QueryFailedError) {
-    const driverError: unknown = exception.driverError;
-    if (
-      isRecord(driverError) &&
-      RETRYABLE_DB_ERRNO.has(Number(driverError.errno))
-    ) {
-      return {
-        status: HttpStatus.SERVICE_UNAVAILABLE,
-        body: {
-          code: 'TRANSACTION_RETRY_REQUIRED',
-          message: '資料正被其他操作使用，本次變更未儲存，請重試',
-        },
-      };
-    }
+  } else if (RETRYABLE_DB_ERRNO.has(dbErrno(exception))) {
+    return {
+      status: HttpStatus.SERVICE_UNAVAILABLE,
+      body: {
+        code: 'TRANSACTION_RETRY_REQUIRED',
+        message: '資料正被其他操作使用，本次變更未儲存，請重試',
+      },
+    };
   } else if (isRecord(exception)) {
     // body-parser 等 middleware 拋出的 http-errors，例如 413
     const status = Number(exception.statusCode);

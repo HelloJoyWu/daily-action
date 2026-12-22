@@ -10,8 +10,7 @@ import { Work } from './work.entity';
 
 /**
  * REQ-001 工作種類。
- * 名稱唯一性：資料庫使用 utf8mb4_unicode_ci（不分大小寫），因此 "ECN" 與 "ecn" 視為重複。
- * 【待 SA 確認】唯一性是否不分大小寫、是否去除前後空白後比較。
+ * 名稱去除前後空白後保存，不分英文大小寫判斷重複（A1）；由 name_key 唯一鍵保證。
  */
 @Entity({ name: 'work_type' })
 export class WorkType {
@@ -21,7 +20,18 @@ export class WorkType {
   @Column({ type: 'varchar', length: 50 })
   name!: string;
 
-  /** #RRGGBB */
+  /** 生成欄位 LOWER(name)（唯讀），僅用於唯一索引 */
+  @Column({
+    name: 'name_key',
+    type: 'varchar',
+    length: 100,
+    insert: false,
+    update: false,
+    select: false,
+  })
+  nameKey?: string;
+
+  /** #RRGGBB，統一存大寫 */
   @Column({ type: 'char', length: 7 })
   color!: string;
 

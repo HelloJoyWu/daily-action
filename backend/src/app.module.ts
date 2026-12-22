@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { buildDataSourceOptions } from './config/database.config';
 import { HealthController } from './health/health.controller';
 import { HolidayModule } from './holiday/holiday.module';
+import { WorkTypeModule } from './work-type/work-type.module';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { HolidayModule } from './holiday/holiday.module';
       useFactory: () => buildDataSourceOptions(process.env),
     }),
     HolidayModule,
+    WorkTypeModule,
   ],
   controllers: [HealthController],
 })

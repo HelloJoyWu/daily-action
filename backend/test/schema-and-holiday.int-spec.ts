@@ -374,7 +374,9 @@ describe('官方假日資料匯入（以自製樣本測試，非官方資料）'
 
 describe('Migration down', () => {
   it('可完整回復（revert）', async () => {
-    await ds.undoLastMigration();
+    for (let i = 0; i < ds.migrations.length; i++) {
+      await ds.undoLastMigration();
+    }
     const rows = await q(
       `SELECT table_name FROM information_schema.tables WHERE table_schema = ? AND table_name <> 'migrations'`,
       [testDbName],
