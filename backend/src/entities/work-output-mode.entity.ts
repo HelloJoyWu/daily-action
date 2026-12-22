@@ -2,9 +2,8 @@ import { Entity, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
 import { Work } from './work.entity';
 
 /**
- * 工作的輸出性質（多選）。
- * 【待 SA 確認】選項是否只有 ADD／UPDATE、是否至少需選一項。
- * 目前以固定 enum 實作；若改成使用者可管理的選項清單，需另開資料表。
+ * 工作的輸出性質：ADD／UPDATE 可複選，至少一項（A3）。
+ * 「至少一項」由服務層驗證，並與 Work 在同一交易寫入。
  */
 export enum OutputMode {
   ADD = 'ADD',

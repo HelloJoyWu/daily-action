@@ -3,23 +3,13 @@
  *
  * ⚠️ 會清空 DB_TEST_NAME（預設 worklog_test）資料庫。
  */
-import 'reflect-metadata';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import { config } from 'dotenv';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { DataSource } from 'typeorm';
-import { API_PREFIX, configureApp } from '../src/app-setup';
-import { AppModule } from '../src/app.module';
+import type { DataSource } from 'typeorm';
+import { API_PREFIX } from '../src/app-setup';
 import type { WorkTypeResponse } from '../src/work-type/work-type.dto';
-
-config({ quiet: true });
-
-const testDbName = process.env.DB_TEST_NAME ?? 'worklog_test';
-if (!/test/i.test(testDbName)) {
-  throw new Error(`拒絕在名稱不含 test 的資料庫執行：${testDbName}`);
-}
+import { createTestApp } from './support/test-app';
 
 const URL = `/${API_PREFIX}/work-types`;
 const COLOR = '#1E88E5';
@@ -49,19 +39,7 @@ async function insertWork(typeId: string, deleted = false) {
 }
 
 beforeAll(async () => {
-  // 連線設定在建立模組時才讀取，必須先切到測試資料庫
-  process.env.DB_NAME = testDbName;
-  const module = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
-  app = module.createNestApplication<NestExpressApplication>();
-  configureApp(app);
-  await app.init();
-  ds = app.get(DataSource);
-  const [row] = await ds.query<{ db: string }[]>('SELECT DATABASE() AS db');
-  if (row.db !== testDbName) throw new Error(`連到非測試資料庫：${row.db}`);
-  await ds.dropDatabase();
-  await ds.runMigrations();
+  ({ app, ds } = await createTestApp());
 });
 
 afterAll(async () => {
@@ -196,6 +174,8 @@ describe('修改', () => {
       .send({ name: ' ecn ' })
       .expect(200);
     expect(res.body).toMatchObject({ id: t.id, name: 'ecn', color: COLOR });
+    const { createdAt, updatedAt } = res.body as Record<string, string>;
+    expect(updatedAt >= createdAt).toBe(true);
   });
 
   it('A1：改成其他類型的名稱回 409，原值不變', async () => {

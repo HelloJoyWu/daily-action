@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { AppError, ValidationError } from '../common/app-error';
-import { DB_ERRNO, dbErrno } from '../common/db-error';
+import { DB_ERRNO, DB_NOW, dbErrno } from '../common/db-error';
 import type { Page, PageQueryDto } from '../common/pagination';
 import { WorkType } from '../entities/work-type.entity';
 import {
@@ -13,7 +13,7 @@ import {
   WorkTypeResponse,
 } from './work-type.dto';
 
-const notFound = () =>
+export const workTypeNotFound = () =>
   new AppError(
     'WORK_TYPE_NOT_FOUND',
     '找不到這個工作類型',
@@ -88,10 +88,11 @@ export class WorkTypeService {
           where: { id },
           lock: { mode: 'pessimistic_write' },
         });
-        if (!current) throw notFound();
+        if (!current) throw workTypeNotFound();
         await repo.update(id, {
           name: dto.name ?? current.name,
           color: dto.color ?? current.color,
+          updatedAt: DB_NOW,
         });
         return toWorkTypeResponse(await repo.findOneByOrFail({ id }));
       });
@@ -107,6 +108,6 @@ export class WorkTypeService {
     } catch (e) {
       throw translateDbError(e);
     }
-    if (!affected) throw notFound();
+    if (!affected) throw workTypeNotFound();
   }
 }

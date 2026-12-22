@@ -5,6 +5,7 @@ import { buildDataSourceOptions } from './config/database.config';
 import { HealthController } from './health/health.controller';
 import { HolidayModule } from './holiday/holiday.module';
 import { WorkTypeModule } from './work-type/work-type.module';
+import { WorkModule } from './work/work.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { WorkTypeModule } from './work-type/work-type.module';
     }),
     HolidayModule,
     WorkTypeModule,
+    WorkModule,
   ],
   controllers: [HealthController],
 })

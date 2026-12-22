@@ -6,6 +6,7 @@ import {
 import { Transform } from 'class-transformer';
 import { ValidateBy, ValidateIf } from 'class-validator';
 import { ValidationError } from './app-error';
+import { isValidIsoDate } from './taiwan-date';
 
 /** 將 class-validator 的巢狀錯誤攤平成「欄位路徑 -> 訊息」 */
 export function flattenFieldErrors(
@@ -63,5 +64,17 @@ export const IsText = (max: number) =>
         [...value].length <= max,
       defaultMessage: (args) =>
         `${args?.property} 必須是 1～${max} 個字的非空白文字`,
+    },
+  });
+
+/** 真實存在且在接受範圍內的 YYYY-MM-DD */
+export const IsBusinessDate = () =>
+  ValidateBy({
+    name: 'isBusinessDate',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'string' && isValidIsoDate(value),
+      defaultMessage: (args) =>
+        `${args?.property} 必須是有效的 YYYY-MM-DD 日期`,
     },
   });
