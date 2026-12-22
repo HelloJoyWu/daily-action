@@ -29,6 +29,11 @@
   color: var(--ink);
   cursor: pointer;
 
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
   svg {
     width: 18px;
     height: 18px;

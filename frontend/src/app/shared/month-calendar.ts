@@ -1,6 +1,14 @@
 import { Component, computed, effect, inject, input, model, output } from '@angular/core';
 import { HolidayYears } from '../core/holiday-years';
-import { addMonths, daysOfMonth, isWeekend, weekdayLabel, yearOf } from '../core/taiwan-date';
+import {
+  MAX_MONTH,
+  MIN_MONTH,
+  addMonths,
+  daysOfMonth,
+  isWeekend,
+  weekdayLabel,
+  yearOf,
+} from '../core/taiwan-date';
 
 /** on：有效或將排入；keep：保留不動；cancel：將取消 */
 export interface DateMark {
@@ -30,6 +38,8 @@ export class MonthCalendar {
   protected readonly title = computed(
     () => `${this.year()} 年 ${Number(this.month().slice(5))} 月`,
   );
+  protected readonly atStart = computed(() => this.month() <= MIN_MONTH);
+  protected readonly atEnd = computed(() => this.month() >= MAX_MONTH);
   protected readonly data = computed(() => this.holidays.get(this.year()));
 
   protected readonly cells = computed(() => {

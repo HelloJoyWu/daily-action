@@ -1,9 +1,9 @@
 <div class="bar">
-  <button type="button" class="nav" aria-label="上個月" (click)="move(-1)">
+  <button type="button" class="nav" aria-label="上個月" [disabled]="atStart()" (click)="move(-1)">
     <svg aria-hidden="true" viewBox="0 0 18 18"><path d="M11 4 6 9l5 5" /></svg>
   </button>
   <h2 aria-live="polite">{{ title() }}</h2>
-  <button type="button" class="nav" aria-label="下個月" (click)="move(1)">
+  <button type="button" class="nav" aria-label="下個月" [disabled]="atEnd()" (click)="move(1)">
     <svg aria-hidden="true" viewBox="0 0 18 18"><path d="m7 4 5 5-5 5" /></svg>
   </button>
 </div>

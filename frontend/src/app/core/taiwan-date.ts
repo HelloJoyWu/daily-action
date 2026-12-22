@@ -24,10 +24,22 @@ export function yearOf(date: string): number {
   return Number(date.slice(0, 4));
 }
 
-/** 月份以 YYYY-MM 表示 */
+/** 後端接受的日期範圍為 1000-01-01～9999-12-31 */
+export const MIN_MONTH = '1000-01';
+export const MAX_MONTH = '9999-12';
+
+/** 月份以 YYYY-MM 表示；超出支援範圍時停在邊界 */
 export function addMonths(month: string, count: number): string {
+  // 直接用月數計算：五位數年份的 ISO 字串格式不同，不能截取
+  const index = monthIndex(month) + count;
+  if (index < monthIndex(MIN_MONTH)) return MIN_MONTH;
+  if (index > monthIndex(MAX_MONTH)) return MAX_MONTH;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+}
+
+function monthIndex(month: string): number {
   const [year, m] = month.split('-').map(Number);
-  return new Date(Date.UTC(year, m - 1 + count, 1)).toISOString().slice(0, 7);
+  return year * 12 + (m - 1);
 }
 
 export function daysOfMonth(month: string): string[] {

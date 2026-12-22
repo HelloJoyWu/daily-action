@@ -23,6 +23,15 @@ describe('taiwan-date', () => {
     expect(isWeekend('2026-12-25')).toBe(false);
   });
 
+  it('M1-QA-001：月份不超出 1000-01～9999-12', () => {
+    expect(addMonths('9999-11', 1)).toBe('9999-12');
+    expect(addMonths('9999-12', 1)).toBe('9999-12');
+    expect(addMonths('9999-12', -1)).toBe('9999-11');
+    expect(addMonths('1000-02', -1)).toBe('1000-01');
+    expect(addMonths('1000-01', -1)).toBe('1000-01');
+    expect(addMonths('1000-01', 1)).toBe('1000-02');
+  });
+
   it('initialMonth', () => {
     const today = '2026-12-22';
     expect(initialMonth(['2027-02-01', '2026-11-01'], today)).toBe('2027-02');

@@ -155,6 +155,30 @@ describe('ManualSchedulePage', () => {
     expect(d.cell('2026-12-30').getAttribute('aria-pressed')).toBe('true');
   });
 
+  it.each([
+    ['9999-12-31', '9999 年 12 月', '下個月', '上個月', '9999 年 11 月', '9999-12-31'],
+    ['1000-01-01', '1000 年 1 月', '上個月', '下個月', '1000 年 2 月', '1000-01-01'],
+  ])(
+    'M1-QA-001：%s 所在月份不能再越界，可往回切換',
+    async (startDate, title, blocked, back, neighbor, date) => {
+      await d.open('/works/w1/manual');
+      await replyLoad([], { startDate });
+      const year = Number(startDate.slice(0, 4));
+      await d.reply('GET', '/holiday-calendar/holidays', holidays(year, {}, null));
+      expect(d.button(blocked).disabled).toBe(true);
+      await d.click(blocked);
+      expect(d.text).toContain(title);
+      expect(d.cell(date)).not.toBeNull();
+      await d.click(back);
+      expect(d.text).toContain(neighbor);
+      expect(d.button(blocked).disabled).toBe(false);
+      await d.click(blocked);
+      expect(d.text).toContain(title);
+      // afterEach 的 http.verify() 會確認沒有多發非法年度的請求
+      expect(d.alerts).toEqual([]);
+    },
+  );
+
   it('日期按鈕讀得出完整日期與假日名稱', async () => {
     await open();
     expect(d.cell('2026-12-25').getAttribute('aria-label')).toBe('12 月 25 日，週五，行憲紀念日');
