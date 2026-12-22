@@ -1,5 +1,6 @@
 import {
   addDays,
+  eachDate,
   isValidIsoDate,
   isWeekend,
   taiwanToday,
@@ -28,6 +29,9 @@ describe('日期工具', () => {
     ['2026-13-01', false],
     ['2026-1-01', false],
     ['20260101', false],
+    ['0999-12-31', false],
+    ['1000-01-01', true],
+    ['9999-12-31', true],
   ])('isValidIsoDate(%s) = %s', (v, expected) => {
     expect(isValidIsoDate(v)).toBe(expected);
   });
@@ -36,6 +40,20 @@ describe('日期工具', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+
+  it('addDays 超出接受範圍時拋出 RangeError', () => {
+    expect(addDays('9999-12-30', 1)).toBe('9999-12-31');
+    expect(() => addDays('9999-12-31', 1)).toThrow(RangeError);
+    expect(() => addDays('1000-01-01', -1)).toThrow(RangeError);
+  });
+
+  it('eachDate 可走到最後一天；起日晚於迄日為空', () => {
+    expect(eachDate('9999-12-30', '9999-12-31')).toEqual([
+      '9999-12-30',
+      '9999-12-31',
+    ]);
+    expect(eachDate('2026-01-02', '2026-01-01')).toEqual([]);
   });
 
   it('isWeekend', () => {

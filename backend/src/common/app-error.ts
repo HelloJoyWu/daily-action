@@ -16,6 +16,15 @@ export class AppError extends HttpException {
   }
 }
 
+/** 輸入格式錯誤；fields 為欄位路徑（例如 dates.0.date）對應的錯誤訊息 */
+export class ValidationError extends AppError {
+  constructor(fields: Record<string, string[]>) {
+    super('VALIDATION_ERROR', '輸入資料格式不正確', HttpStatus.BAD_REQUEST, {
+      fields,
+    });
+  }
+}
+
 export class HolidayDataIncompleteError extends AppError {
   constructor(public readonly missingYears: number[]) {
     super(

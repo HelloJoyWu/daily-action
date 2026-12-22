@@ -7,6 +7,10 @@
 
 export const BUSINESS_TIME_ZONE = 'Asia/Taipei';
 
+/** 契約接受的日期範圍（資料庫 DATE 的有效範圍） */
+export const MIN_DATE = '1000-01-01';
+export const MAX_DATE = '9999-12-31';
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** 取得 Asia/Taipei 當地日期（YYYY-MM-DD）。 */
@@ -20,10 +24,10 @@ export function taiwanToday(now: Date = new Date()): string {
   }).format(now);
 }
 
-/** 檢查是否為真實存在的 YYYY-MM-DD 日期（拒絕 2026-02-30 這類日期）。 */
+/** 檢查是否為真實存在且在接受範圍內的 YYYY-MM-DD 日期（拒絕 2026-02-30 這類日期）。 */
 export function isValidIsoDate(value: string): boolean {
   const m = ISO_DATE.exec(value);
-  if (!m) return false;
+  if (!m || value < MIN_DATE) return false;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const dt = new Date(Date.UTC(y, mo - 1, d));
   return (
@@ -45,9 +49,17 @@ function fromUtcDate(dt: Date): string {
   return dt.toISOString().slice(0, 10);
 }
 
+/** 結果超出 MIN_DATE～MAX_DATE 時拋出 RangeError，不回傳無法比較的日期字串 */
 export function addDays(value: string, days: number): string {
   const dt = toUtcDate(value);
   dt.setUTCDate(dt.getUTCDate() + days);
+  if (
+    Number.isNaN(dt.getTime()) ||
+    dt < toUtcDate(MIN_DATE) ||
+    dt > toUtcDate(MAX_DATE)
+  ) {
+    throw new RangeError(`Date out of range: ${value} + ${days} days`);
+  }
   return fromUtcDate(dt);
 }
 
@@ -73,10 +85,12 @@ export function daysInYear(year: number): number {
 /** 包含頭尾的日期序列 */
 export function eachDate(start: string, end: string): string[] {
   const result: string[] = [];
-  for (let d = start; d <= end; d = addDays(d, 1)) {
+  if (start > end) return result;
+  // 先比對再前進，end 為 MAX_DATE 時不會跨出範圍
+  for (let d = start; ; d = addDays(d, 1)) {
     result.push(d);
+    if (d >= end) return result;
   }
-  return result;
 }
 
 /** 日期區間涵蓋的所有年份（遞增） */
