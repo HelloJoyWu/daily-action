@@ -22,6 +22,7 @@ import {
   WorkStatus,
   WorkType,
 } from '../../core/api.service';
+import { WorksReturn } from '../../core/works-return';
 
 const PAGE_SIZE = 20;
 /** 未排程區先顯示的項數，避免把清單擠到畫面外 */
@@ -51,7 +52,8 @@ export class WorksPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly reload$ = new Subject<void>();
-  protected readonly router = inject(Router);
+  private readonly router = inject(Router);
+  private readonly worksReturn = inject(WorksReturn);
 
   protected readonly filter = signal<WorkFilter>(toFilter(this.route.snapshot.queryParamMap));
   /** null 代表尚未載入完成 */
@@ -77,6 +79,7 @@ export class WorksPage implements OnInit {
         // 快速切換篩選時，只採用最後一次的結果
         switchMap((filter) => {
           this.filter.set(filter);
+          this.worksReturn.url = this.router.url;
           return this.guard(this.api.works(filter));
         }),
         takeUntilDestroyed(this.destroyRef),

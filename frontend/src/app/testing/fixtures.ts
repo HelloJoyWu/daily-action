@@ -1,4 +1,4 @@
-import type { Work, WorkType } from '../core/api.service';
+import type { PlannedDate, Work, WorkType, YearHolidays } from '../core/api.service';
 
 export const workType = (id: string, name: string): WorkType => ({
   id,
@@ -24,6 +24,26 @@ export const work = (id: string, change: Partial<Work> = {}): Work => ({
   createdAt: '',
   updatedAt: '',
   ...change,
+});
+
+export const planned = (date: string, change: Partial<PlannedDate> = {}): PlannedDate => ({
+  id: `p-${date}`,
+  date,
+  state: 'ACTIVE',
+  source: 'AUTO',
+  cancelReason: null,
+  ...change,
+});
+
+/** 只放測試需要的假日；週末由前端自行判斷 */
+export const holidays = (
+  year: number,
+  notes: Record<string, string> = {},
+  versionId: string | null = `v${year}`,
+): YearHolidays => ({
+  year,
+  versionId,
+  holidays: Object.entries(notes).map(([date, note]) => ({ date, note })),
 });
 
 export const page = <T>(items: T[], change: object = {}) => ({

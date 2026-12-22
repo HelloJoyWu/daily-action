@@ -1,0 +1,64 @@
+<div class="bar">
+  <button type="button" class="nav" aria-label="上個月" (click)="move(-1)">
+    <svg aria-hidden="true" viewBox="0 0 18 18"><path d="M11 4 6 9l5 5" /></svg>
+  </button>
+  <h2 aria-live="polite">{{ title() }}</h2>
+  <button type="button" class="nav" aria-label="下個月" (click)="move(1)">
+    <svg aria-hidden="true" viewBox="0 0 18 18"><path d="m7 4 5 5-5 5" /></svg>
+  </button>
+</div>
+
+@if (holidays.error(); as message) {
+  <div class="problem">
+    <p class="error" role="alert">{{ message }}</p>
+    <button type="button" class="btn" (click)="holidays.ensure(year())">重新載入假日</button>
+  </div>
+} @else if (data() && !data()!.versionId) {
+  <p class="notice">{{ year() }} 年還沒有官方假日資料，月曆只標得出週末。</p>
+}
+
+<div class="grid weekdays" aria-hidden="true">
+  @for (w of weekdays; track w; let i = $index) {
+    <span [class.off]="i > 4">{{ w }}</span>
+  }
+</div>
+<div class="grid">
+  @for (c of cells(); track c.date) {
+    @if (selectable()) {
+      <button
+        type="button"
+        [class]="'cell ' + (c.mark?.kind ?? '')"
+        [class.off]="c.off"
+        [style.grid-column-start]="c.day === 1 ? lead() + 1 : null"
+        [attr.data-date]="c.date"
+        [attr.aria-label]="c.label"
+        [attr.aria-pressed]="!!c.mark"
+        [disabled]="!data()"
+        (click)="pick.emit(c.date)"
+      >
+        <span class="day"
+          ><span>{{ c.day }}</span>
+          @if (c.today) {
+            <small>今天</small>
+          }
+        </span>
+        <span class="text">{{ c.text }}</span>
+      </button>
+    } @else {
+      <div
+        [class]="'cell ' + (c.mark?.kind ?? '')"
+        [class.off]="c.off"
+        [style.grid-column-start]="c.day === 1 ? lead() + 1 : null"
+        [attr.data-date]="c.date"
+      >
+        <span class="day"
+          ><span>{{ c.day }}</span>
+          @if (c.today) {
+            <small>今天</small>
+          }
+        </span>
+        <span class="text">{{ c.text }}</span>
+      </div>
+    }
+  }
+</div>

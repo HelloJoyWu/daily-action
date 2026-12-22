@@ -1,5 +1,5 @@
 <main class="page narrow">
-  <a class="back" [routerLink]="router.parseUrl(backUrl)">返回工作</a>
+  <a class="back" [routerLink]="backUrl()">{{ id() ? '返回工作內容' : '返回工作清單' }}</a>
   <h1>{{ heading() }}</h1>
 
   @if (loadError(); as message) {
@@ -14,7 +14,7 @@
       @if (work()?.status === 'COMPLETED') {
         <p class="note">這項工作已經完成。內容還是可以改，狀態和日期不會變。</p>
       }
-      <form class="card" novalidate (submit)="save($event)">
+      <form class="card" novalidate (submit)="save($event, true)">
         <div class="stack">
           <label for="title">工作名稱</label>
           <input
@@ -128,8 +128,15 @@
         }
 
         <div class="actions">
-          <button type="submit" class="btn btn-primary" [disabled]="busy()">儲存</button>
-          <a class="btn" [routerLink]="router.parseUrl(backUrl)">取消</a>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">
+            {{ id() ? '儲存' : '儲存並排日期' }}
+          </button>
+          @if (!id()) {
+            <button type="button" class="btn" [disabled]="busy()" (click)="save($event, false)">
+              只儲存
+            </button>
+          }
+          <a class="btn" [routerLink]="backUrl()">取消</a>
         </div>
       </form>
     }

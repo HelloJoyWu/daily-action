@@ -1,0 +1,81 @@
+<main class="page">
+  <a class="back" [routerLink]="['/works', id()]">返回工作內容</a>
+
+  @if (loadError(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+    <button type="button" class="btn start" (click)="load()">重新載入</button>
+  } @else if (work(); as w) {
+    <h1>手動調整：{{ w.title }}</h1>
+    @if (w.status === 'COMPLETED') {
+      <p class="notice">
+        工作已完成，不能調整日期。<a [routerLink]="['/works', w.id]">回工作內容重新開啟</a>
+      </p>
+    } @else {
+      <div class="columns reverse">
+        <section class="card main" aria-label="選日期">
+          <p class="muted">點日期加入，再點一次移除。</p>
+          <app-month-calendar
+            [(month)]="month"
+            [today]="today"
+            [marks]="marks()"
+            [selectable]="true"
+            (pick)="toggle($event)"
+          />
+        </section>
+
+        <section class="card box side" aria-label="變更與確認">
+          <div>
+            <strong>加入</strong>
+            <p>{{ text(added()) }}</p>
+          </div>
+          <div>
+            <strong>移除</strong>
+            <p>{{ text(removed()) }}</p>
+          </div>
+          <p>
+            儲存後共 <strong>{{ picked().size }} 天</strong>
+          </p>
+          @if (off().length) {
+            <label class="notice confirm">
+              <input
+                type="checkbox"
+                id="confirm-off"
+                [checked]="offConfirmed()"
+                (change)="offConfirmed.set(checked($event))"
+              />
+              <span>{{ text(off()) }} 是週末或官方假日，我確定要排。</span>
+            </label>
+          }
+          @if (unverified().length) {
+            <label class="notice confirm">
+              <input
+                type="checkbox"
+                id="confirm-unverified"
+                [checked]="unverifiedConfirmed()"
+                (change)="unverifiedConfirmed.set(checked($event))"
+              />
+              <span>{{ text(unverified()) }} 沒有官方假日資料可以核對，我確定要排。</span>
+            </label>
+          }
+          @if (error(); as message) {
+            <p class="error" role="alert">{{ message }}</p>
+            @if (conflict()) {
+              <button type="button" class="btn" (click)="load()">放棄我的修改，載入最新日期</button>
+            }
+          }
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="!!blocked() || busy()"
+            (click)="save(w)"
+          >
+            儲存日期
+          </button>
+          <p class="muted" role="status">{{ blocked() }}</p>
+        </section>
+      </div>
+    }
+  } @else {
+    <p>載入中…</p>
+  }
+</main>

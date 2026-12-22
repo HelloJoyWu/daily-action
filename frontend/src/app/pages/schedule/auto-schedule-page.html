@@ -1,0 +1,108 @@
+<main class="page">
+  <a class="back" [routerLink]="['/works', id()]">返回工作內容</a>
+
+  @if (loadError(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+    <button type="button" class="btn start" (click)="load()">重新載入</button>
+  } @else if (work(); as w) {
+    <h1>自動排程：{{ w.title }}</h1>
+    @if (w.status === 'COMPLETED') {
+      <p class="notice">
+        工作已完成，不能調整日期。<a [routerLink]="['/works', w.id]">回工作內容重新開啟</a>
+      </p>
+    } @else {
+      <div class="columns">
+        <div class="side">
+          <form class="card box" novalidate (submit)="submit($event)">
+            <div class="stack">
+              <label for="start">從哪天開始</label>
+              <input
+                id="start"
+                class="field"
+                type="date"
+                min="1000-01-01"
+                max="9999-12-31"
+                [value]="start()"
+                (input)="change('start', $event)"
+              />
+            </div>
+            <div class="stack">
+              <label for="days">要排幾個工作天</label>
+              <input
+                id="days"
+                class="field"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                [value]="days()"
+                (input)="change('days', $event)"
+              />
+            </div>
+            @if (inputError(); as message) {
+              <p class="error" role="alert">{{ message }}</p>
+            }
+            <button type="submit" class="btn" [disabled]="busy()">重新預覽</button>
+          </form>
+
+          @if (preview(); as p) {
+            <section class="card box" aria-label="變更摘要">
+              <div>
+                <strong>排入 {{ p.dates.length }} 天</strong>
+                <p>{{ text(p.dates) }}</p>
+              </div>
+              @if (p.retainedDates.length) {
+                <div>
+                  <strong>保留 {{ p.retainedDates.length }} 天</strong>
+                  <p>{{ text(p.retainedDates) }}，在開始日之前，不會動</p>
+                </div>
+              }
+              @if (p.cancelDates.length) {
+                <div>
+                  <strong class="cancel">取消 {{ p.cancelDates.length }} 天</strong>
+                  <p>{{ cancelText(p) }}</p>
+                  @if (manualCancelled().length) {
+                    <p>其中 {{ manualCancelled().length }} 天是你手動加的。</p>
+                  }
+                </div>
+              }
+              <p class="total">
+                儲存後共
+                <strong>{{ p.dates.length + p.retainedDates.length }} 天</strong>。原始預估仍是
+                {{ w.estimatedDurationDays }} 天。
+              </p>
+            </section>
+          }
+        </div>
+
+        <section class="card main" aria-label="排程預覽">
+          @if (error(); as message) {
+            <p class="error" role="alert">{{ message }}</p>
+          }
+          @if (notice(); as message) {
+            <p class="notice" role="status">{{ message }}</p>
+          }
+          <app-month-calendar [(month)]="month" [today]="today" [marks]="marks()" />
+          <div class="row legend">
+            <span class="key on">排入</span>
+            <span class="key keep">保留</span>
+            <span class="key cancel">取消</span>
+          </div>
+          <div class="row footer">
+            <button
+              type="button"
+              class="btn btn-primary"
+              [disabled]="!preview() || busy()"
+              (click)="save(preview()!)"
+            >
+              確認並儲存
+            </button>
+            <a class="btn" [routerLink]="['/works', w.id, 'manual']">改用手動調整</a>
+            <span class="muted">按下確認前，什麼都還沒改。</span>
+          </div>
+        </section>
+      </div>
+    }
+  } @else {
+    <p>載入中…</p>
+  }
+</main>

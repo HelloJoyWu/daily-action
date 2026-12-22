@@ -1,0 +1,145 @@
+<main class="page">
+  <a class="back" [routerLink]="backUrl">返回工作清單</a>
+
+  @if (loadError(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+    <button type="button" class="btn start" (click)="load(true)">重新載入</button>
+  } @else if (work(); as w) {
+    <div class="between">
+      <div class="heading">
+        <h1>{{ w.title }}</h1>
+        <span class="status">{{ statusLabel[w.status] }}</span>
+      </div>
+      <div class="row">
+        @if (w.status === 'IN_PROGRESS') {
+          <button type="button" class="btn btn-primary" (click)="open('complete')">標示完成</button>
+        } @else {
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="busy()"
+            (click)="setStatus(w, 'IN_PROGRESS')"
+          >
+            重新開啟
+          </button>
+        }
+        <a class="btn" [routerLink]="['/works', w.id, 'edit']">修改內容</a>
+        <button type="button" class="btn btn-danger" (click)="open('delete')">刪除</button>
+      </div>
+    </div>
+
+    @if (actionError(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    <div class="columns">
+      <section class="card info" aria-label="基本資料">
+        <dl>
+          <div>
+            <dt>類型</dt>
+            <dd>
+              <span class="type-chip" [style.--type-color]="type()?.color">{{ type()?.name }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>輸出性質</dt>
+            <dd>{{ modes() }}</dd>
+          </div>
+          <div>
+            <dt>原始預估</dt>
+            <dd>{{ w.estimatedDurationDays }} 天</dd>
+          </div>
+          <div>
+            <dt>目前已排</dt>
+            <dd>{{ w.hasSchedule ? w.plannedDateCount + ' 天' : '未排' }}</dd>
+          </div>
+          <div>
+            <dt>想從哪天開始</dt>
+            <dd>{{ w.startDate ?? '未填' }}</dd>
+          </div>
+          <div>
+            <dt>最早排程日</dt>
+            <dd>{{ w.firstPlannedDate ?? '無' }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="card main" aria-label="排程">
+        @if (w.status === 'IN_PROGRESS') {
+          <div class="row">
+            <a class="btn btn-primary" [routerLink]="['/works', w.id, 'auto']">自動排程</a>
+            <a class="btn" [routerLink]="['/works', w.id, 'manual']">手動調整</a>
+          </div>
+        } @else {
+          <p class="notice">工作已完成。要調整日期，請先重新開啟；之前取消的日期不會自動回來。</p>
+        }
+        <app-month-calendar [(month)]="month" [today]="today()" [marks]="marks()" />
+        <div class="between legend">
+          <div class="row">
+            <span class="key on">已排的日期</span>
+            <span class="off">紅字是週末或官方假日</span>
+          </div>
+          <button
+            type="button"
+            class="link"
+            [attr.aria-expanded]="!!cancelled()"
+            (click)="toggleCancelled()"
+          >
+            {{ cancelled() ? '收起已取消的日期' : '看已取消的日期' }}
+          </button>
+        </div>
+        @if (cancelled(); as rows) {
+          @if (rows.length) {
+            <ul class="history">
+              @for (p of rows; track p.id) {
+                <li>
+                  <span>{{ p.date }}</span>
+                  <span>{{ p.cancelReason ? cancelReason[p.cancelReason] : '' }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted">沒有取消過的日期。</p>
+          }
+        }
+      </section>
+    </div>
+
+    @if (dialog() === 'complete') {
+      <app-confirm-dialog
+        [heading]="'把「' + w.title + '」標示完成？'"
+        confirmLabel="標示完成"
+        dismissLabel="先不要"
+        [busy]="busy()"
+        (confirmed)="setStatus(w, 'COMPLETED')"
+        (dismissed)="dialog.set(null)"
+      >
+        @if (future().length) {
+          <p>明天起的 {{ future().length }} 天排程會取消：{{ futureText() }}。</p>
+          <p>
+            今天和之前的日期、已填的工作紀錄都會保留。之後可以重新開啟工作，但取消的日期不會回來。
+          </p>
+        } @else {
+          <p>明天起沒有排程，不會取消任何日期。之後可以重新開啟工作。</p>
+        }
+      </app-confirm-dialog>
+    } @else if (dialog() === 'delete') {
+      <app-confirm-dialog
+        [heading]="'刪除「' + w.title + '」？'"
+        confirmLabel="刪除工作"
+        dismissLabel="保留"
+        [danger]="true"
+        [busy]="busy()"
+        (confirmed)="remove(w)"
+        (dismissed)="dialog.set(null)"
+      >
+        <p>刪除後，這項工作不會再出現在清單裡，也<strong>無法復原</strong>。</p>
+        @if (w.status === 'IN_PROGRESS') {
+          <p>如果只是做完了，請改用「標示完成」。</p>
+        }
+      </app-confirm-dialog>
+    }
+  } @else {
+    <p>載入中…</p>
+  }
+</main>

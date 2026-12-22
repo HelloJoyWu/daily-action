@@ -1,9 +1,40 @@
-import { taiwanToday, weekdayLabel } from './taiwan-date';
+import {
+  addMonths,
+  daysOfMonth,
+  initialMonth,
+  isWeekend,
+  listDates,
+  taiwanToday,
+  weekdayLabel,
+} from './taiwan-date';
 
 describe('taiwan-date', () => {
   it('以台灣日期跨日，不看電腦時區', () => {
     expect(taiwanToday(new Date('2026-12-22T15:59:59Z'))).toBe('2026-12-22');
     expect(taiwanToday(new Date('2026-12-22T16:00:00Z'))).toBe('2026-12-23');
+  });
+
+  it('月份運算', () => {
+    expect(addMonths('2026-12', 1)).toBe('2027-01');
+    expect(addMonths('2027-01', -1)).toBe('2026-12');
+    expect(daysOfMonth('2028-02')).toHaveLength(29);
+    expect(daysOfMonth('2026-12').at(-1)).toBe('2026-12-31');
+    expect(isWeekend('2026-12-26')).toBe(true);
+    expect(isWeekend('2026-12-25')).toBe(false);
+  });
+
+  it('initialMonth', () => {
+    const today = '2026-12-22';
+    expect(initialMonth(['2027-02-01', '2026-11-01'], today)).toBe('2027-02');
+    expect(initialMonth(['2026-10-01', '2026-11-01'], today)).toBe('2026-11');
+    expect(initialMonth([], today)).toBe('2026-12');
+  });
+
+  it('listDates：跨年加年份，太多時省略', () => {
+    expect(listDates(['2026-12-31', '2027-01-04'], '2026-12-22')).toBe('12/31、2027/1/4');
+    expect(listDates(['2026-12-01', '2026-12-02', '2026-12-03'], '2026-12-22', 2)).toBe(
+      '12/1、12/2 等 3 天',
+    );
   });
 
   it('星期', () => {

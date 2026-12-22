@@ -22,17 +22,20 @@
           @for (w of un.items; track w.id) {
             @let type = typeById().get(w.workTypeId);
             <li class="card">
-              <a
-                class="title"
-                [routerLink]="['/works', w.id, 'edit']"
-                [state]="{ from: router.url }"
-                >{{ w.title }}</a
-              >
-              <div class="meta">
-                <span class="type-chip" [style.--type-color]="type?.color">{{ type?.name }}</span>
-                <span>預估 {{ w.estimatedDurationDays }} 天</span>
-                <span>{{ w.startDate ? '想從 ' + w.startDate + ' 開始' : '未填開始日' }}</span>
+              <div class="grow">
+                <a class="title" [routerLink]="['/works', w.id]">{{ w.title }}</a>
+                <div class="meta">
+                  <span class="type-chip" [style.--type-color]="type?.color">{{ type?.name }}</span>
+                  <span>預估 {{ w.estimatedDurationDays }} 天</span>
+                  <span>{{ w.startDate ? '想從 ' + w.startDate + ' 開始' : '未填開始日' }}</span>
+                </div>
               </div>
+              <a
+                class="btn"
+                [routerLink]="['/works', w.id, 'auto']"
+                [attr.aria-label]="'排日期：' + w.title"
+                >排日期</a
+              >
             </li>
           }
         </ul>
@@ -90,9 +93,7 @@
                 @let type = typeById().get(w.workTypeId);
                 <tr>
                   <th scope="row">
-                    <a [routerLink]="['/works', w.id, 'edit']" [state]="{ from: router.url }">{{
-                      w.title
-                    }}</a>
+                    <a [routerLink]="['/works', w.id]">{{ w.title }}</a>
                   </th>
                   <td>
                     <span class="type-chip" [style.--type-color]="type?.color">{{

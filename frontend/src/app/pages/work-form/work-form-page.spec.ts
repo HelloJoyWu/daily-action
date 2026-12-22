@@ -77,6 +77,11 @@ describe('WorkFormPage', () => {
       http.expectOne((r) => r.url === API + p);
     }
   };
+  const drain = () => http.match(() => true);
+  const clickOnlySave = async () => {
+    [...el().querySelectorAll('button')].find((b) => b.textContent!.trim() === '只儲存')!.click();
+    await settle();
+  };
 
   afterEach(() => http.verify());
 
@@ -115,6 +120,15 @@ describe('WorkFormPage', () => {
       estimatedDurationDays: 5,
       startDate: '2026-12-28',
     });
+    expect(TestBed.inject(Router).url).toBe('/works/w9/auto');
+    drain();
+  });
+
+  it('只儲存：回到清單', async () => {
+    await openNew();
+    await fillValid();
+    await clickOnlySave();
+    await flush('POST', '/works', work('w9'));
     expect(TestBed.inject(Router).url).toBe('/works');
     drainList();
   });
@@ -129,7 +143,8 @@ describe('WorkFormPage', () => {
     await submit();
     const req = await flush('PATCH', '/works/w1', work('w1'));
     expect(req.body).toMatchObject({ version: 4, title: '修改 BOM', startDate: null });
-    drainList();
+    expect(TestBed.inject(Router).url).toBe('/works/w1');
+    drain();
   });
 
   it('版本衝突：保留輸入，選擇載入最新內容後可再存', async () => {
@@ -146,7 +161,7 @@ describe('WorkFormPage', () => {
     expect(alerts()).toEqual([]);
     await submit();
     expect((await flush('PATCH', '/works/w1', work('w1'))).body).toMatchObject({ version: 5 });
-    drainList();
+    drain();
   });
 
   it('類型剛被刪除：清掉選擇並更新選單，其他輸入保留', async () => {
@@ -168,7 +183,7 @@ describe('WorkFormPage', () => {
     expect(alerts()).toEqual(['訊息 TRANSACTION_RETRY_REQUIRED']);
     await submit();
     await flush('POST', '/works', work('w9'));
-    drainList();
+    drain();
   });
 
   it('工作不存在時顯示錯誤，不出現空白表單', async () => {

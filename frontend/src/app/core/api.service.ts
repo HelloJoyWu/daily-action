@@ -71,6 +71,53 @@ export interface Work extends WorkInput {
   updatedAt: string;
 }
 
+export type PlannedDateSource = 'AUTO' | 'MANUAL';
+
+export interface PlannedDate {
+  id: string;
+  date: string;
+  state: 'ACTIVE' | 'CANCELLED';
+  source: PlannedDateSource;
+  cancelReason: 'WORK_COMPLETED' | 'USER_REMOVED' | null;
+}
+
+export interface YearHolidays {
+  year: number;
+  /** null 代表該年度沒有完整的官方假日資料 */
+  versionId: string | null;
+  holidays: { date: string; note: string }[];
+}
+
+export interface CalendarVersion {
+  year: number;
+  versionId: string | null;
+}
+
+export interface SchedulePreview {
+  version: number;
+  startDate: string;
+  estimatedDurationDays: number;
+  dates: string[];
+  retainedDates: string[];
+  cancelDates: { date: string; source: PlannedDateSource }[];
+  calendarVersions: CalendarVersion[];
+}
+
+export interface ScheduleDateInput {
+  date: string;
+  holidayOverride?: boolean;
+  unverifiedConfirmed?: boolean;
+}
+
+export interface SaveScheduleInput {
+  version: number;
+  mode: PlannedDateSource;
+  dates: ScheduleDateInput[];
+  calendarVersions: CalendarVersion[];
+  startDate?: string;
+  estimatedDurationDays?: number;
+}
+
 export interface WorkFilter {
   page: number;
   pageSize: number;
@@ -95,17 +142,14 @@ export class ApiService {
     });
   }
 
-  /** 全部工作類型；超過一頁時依序讀完 */
+  holidays(year: number): Observable<YearHolidays> {
+    return this.http.get<YearHolidays>(`${API_BASE}/holiday-calendar/holidays`, {
+      params: { year },
+    });
+  }
+
   workTypes(): Observable<WorkType[]> {
-    const load = (page: number) =>
-      this.http.get<Page<WorkType>>(`${API_BASE}/work-types`, {
-        params: { page, pageSize: MAX_PAGE_SIZE },
-      });
-    return load(1).pipe(
-      expand((p) => (p.page * p.pageSize < p.total ? load(p.page + 1) : EMPTY)),
-      map((p) => p.items),
-      reduce((all, items) => [...all, ...items], [] as WorkType[]),
-    );
+    return this.all<WorkType>('/work-types');
   }
 
   createWorkType(input: WorkTypeInput): Observable<WorkType> {
@@ -144,5 +188,42 @@ export class ApiService {
   /** version 為載入時的版本；期間被別處修改會回 409 VERSION_CONFLICT */
   updateWork(id: string, version: number, input: WorkInput): Observable<Work> {
     return this.http.patch<Work>(`${API_BASE}/works/${id}`, { version, ...input });
+  }
+
+  deleteWork(id: string, version: number): Observable<void> {
+    return this.http.delete<void>(`${API_BASE}/works/${id}`, { body: { version } });
+  }
+
+  setWorkStatus(id: string, version: number, status: WorkStatus): Observable<Work> {
+    return this.http.patch<Work>(`${API_BASE}/works/${id}/status`, { version, status });
+  }
+
+  plannedDates(id: string, state: PlannedDate['state']): Observable<PlannedDate[]> {
+    return this.all<PlannedDate>(`/works/${id}/schedule`, { state });
+  }
+
+  /** 只計算，不寫入 */
+  previewSchedule(
+    id: string,
+    input: Pick<SchedulePreview, 'version' | 'startDate' | 'estimatedDurationDays'>,
+  ): Observable<SchedulePreview> {
+    return this.http.post<SchedulePreview>(`${API_BASE}/works/${id}/schedule/preview`, input);
+  }
+
+  saveSchedule(id: string, input: SaveScheduleInput): Observable<unknown> {
+    return this.http.put(`${API_BASE}/works/${id}/schedule`, input);
+  }
+
+  /** 讀完所有分頁 */
+  private all<T>(path: string, params: Record<string, string> = {}): Observable<T[]> {
+    const load = (page: number) =>
+      this.http.get<Page<T>>(API_BASE + path, {
+        params: { ...params, page, pageSize: MAX_PAGE_SIZE },
+      });
+    return load(1).pipe(
+      expand((p) => (p.page * p.pageSize < p.total ? load(p.page + 1) : EMPTY)),
+      map((p) => p.items),
+      reduce((all, items) => [...all, ...items], [] as T[]),
+    );
   }
 }

@@ -47,9 +47,22 @@ section {
   list-style: none;
 
   li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
     min-width: 0;
-    padding: 16px 20px;
+    padding: 16px 16px 16px 20px;
   }
+
+  .btn {
+    flex: none;
+    padding: 0 16px;
+  }
+}
+
+.grow {
+  min-width: 0;
 }
 
 .title {

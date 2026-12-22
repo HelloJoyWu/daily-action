@@ -13,6 +13,7 @@ import { Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { toApiError } from '../../core/api-error';
 import { ApiService, OUTPUT_MODE_LABEL, OutputMode, Work, WorkType } from '../../core/api.service';
+import { WorksReturn } from '../../core/works-return';
 import {
   EMPTY_FORM,
   WorkFormErrors,
@@ -39,7 +40,8 @@ const FIELD_ORDER: [keyof WorkFormValue, string][] = [
 })
 export class WorkFormPage implements OnInit {
   private readonly api = inject(ApiService);
-  protected readonly router = inject(Router);
+  private readonly router = inject(Router);
+  private readonly listUrl = inject(WorksReturn).url;
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -59,8 +61,11 @@ export class WorkFormPage implements OnInit {
 
   protected readonly heading = computed(() => (this.id() ? '修改工作' : '新增工作'));
   protected readonly modes = Object.entries(OUTPUT_MODE_LABEL) as [OutputMode, string][];
-  /** 返回清單時保留原本的篩選與頁數 */
-  protected readonly backUrl = this.readBackUrl();
+  /** 修改時回到工作內容；新增時回到清單，保留原本的篩選與頁數 */
+  protected readonly backUrl = computed(() => {
+    const id = this.id();
+    return id ? this.router.createUrlTree(['/works', id]) : this.router.parseUrl(this.listUrl);
+  });
 
   ngOnInit(): void {
     this.load();
@@ -93,7 +98,8 @@ export class WorkFormPage implements OnInit {
     this.patch({ outputModes: checked ? [...others, mode] : others });
   }
 
-  protected save(event: Event): void {
+  /** thenSchedule：新增後直接前往自動排程 */
+  protected save(event: Event, thenSchedule: boolean): void {
     event.preventDefault();
     if (this.busy()) return;
     const errors = validateWorkForm(this.value());
@@ -112,8 +118,12 @@ export class WorkFormPage implements OnInit {
       ? this.api.updateWork(work.id, work.version, input)
       : this.api.createWork(input);
     request.subscribe({
-      // 新增的工作排在清單最前面，回到沒有篩選的第一頁才看得到
-      next: () => void this.router.navigateByUrl(work ? this.backUrl : '/works'),
+      next: (saved) => {
+        if (work) void this.router.navigateByUrl(this.backUrl());
+        else if (thenSchedule) void this.router.navigate(['/works', saved.id, 'auto']);
+        // 新增的工作排在清單最前面，回到沒有篩選的第一頁才看得到
+        else void this.router.navigateByUrl('/works');
+      },
       error: (e: unknown) => {
         this.busy.set(false);
         this.handleSaveError(toApiError(e).code, toApiError(e).message);
@@ -159,10 +169,5 @@ export class WorkFormPage implements OnInit {
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
       injector: this.injector,
     });
-  }
-
-  private readBackUrl(): string {
-    const from: unknown = this.router.currentNavigation()?.extras.state?.['from'];
-    return typeof from === 'string' && /^\/works(\?|$)/.test(from) ? from : '/works';
   }
 }
