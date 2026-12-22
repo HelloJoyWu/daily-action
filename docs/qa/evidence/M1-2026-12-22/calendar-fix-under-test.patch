@@ -1,0 +1,145 @@
+diff --git a/frontend/src/app/core/taiwan-date.spec.ts b/frontend/src/app/core/taiwan-date.spec.ts
+index 9d48e8d..36f8946 100644
+--- a/frontend/src/app/core/taiwan-date.spec.ts
++++ b/frontend/src/app/core/taiwan-date.spec.ts
+@@ -23,6 +23,15 @@ describe('taiwan-date', () => {
+     expect(isWeekend('2026-12-25')).toBe(false);
+   });
+ 
++  it('M1-QA-001：月份不超出 1000-01～9999-12', () => {
++    expect(addMonths('9999-11', 1)).toBe('9999-12');
++    expect(addMonths('9999-12', 1)).toBe('9999-12');
++    expect(addMonths('9999-12', -1)).toBe('9999-11');
++    expect(addMonths('1000-02', -1)).toBe('1000-01');
++    expect(addMonths('1000-01', -1)).toBe('1000-01');
++    expect(addMonths('1000-01', 1)).toBe('1000-02');
++  });
++
+   it('initialMonth', () => {
+     const today = '2026-12-22';
+     expect(initialMonth(['2027-02-01', '2026-11-01'], today)).toBe('2027-02');
+diff --git a/frontend/src/app/core/taiwan-date.ts b/frontend/src/app/core/taiwan-date.ts
+index 9164c25..5ada1c2 100644
+--- a/frontend/src/app/core/taiwan-date.ts
++++ b/frontend/src/app/core/taiwan-date.ts
+@@ -24,10 +24,22 @@ export function yearOf(date: string): number {
+   return Number(date.slice(0, 4));
+ }
+ 
+-/** 月份以 YYYY-MM 表示 */
++/** 後端接受的日期範圍為 1000-01-01～9999-12-31 */
++export const MIN_MONTH = '1000-01';
++export const MAX_MONTH = '9999-12';
++
++/** 月份以 YYYY-MM 表示；超出支援範圍時停在邊界 */
+ export function addMonths(month: string, count: number): string {
++  // 直接用月數計算：五位數年份的 ISO 字串格式不同，不能截取
++  const index = monthIndex(month) + count;
++  if (index < monthIndex(MIN_MONTH)) return MIN_MONTH;
++  if (index > monthIndex(MAX_MONTH)) return MAX_MONTH;
++  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
++}
++
++function monthIndex(month: string): number {
+   const [year, m] = month.split('-').map(Number);
+-  return new Date(Date.UTC(year, m - 1 + count, 1)).toISOString().slice(0, 7);
++  return year * 12 + (m - 1);
+ }
+ 
+ export function daysOfMonth(month: string): string[] {
+diff --git a/frontend/src/app/pages/schedule/manual-schedule-page.spec.ts b/frontend/src/app/pages/schedule/manual-schedule-page.spec.ts
+index 428bc57..47a21da 100644
+--- a/frontend/src/app/pages/schedule/manual-schedule-page.spec.ts
++++ b/frontend/src/app/pages/schedule/manual-schedule-page.spec.ts
+@@ -155,6 +155,30 @@ describe('ManualSchedulePage', () => {
+     expect(d.cell('2026-12-30').getAttribute('aria-pressed')).toBe('true');
+   });
+ 
++  it.each([
++    ['9999-12-31', '9999 年 12 月', '下個月', '上個月', '9999 年 11 月', '9999-12-31'],
++    ['1000-01-01', '1000 年 1 月', '上個月', '下個月', '1000 年 2 月', '1000-01-01'],
++  ])(
++    'M1-QA-001：%s 所在月份不能再越界，可往回切換',
++    async (startDate, title, blocked, back, neighbor, date) => {
++      await d.open('/works/w1/manual');
++      await replyLoad([], { startDate });
++      const year = Number(startDate.slice(0, 4));
++      await d.reply('GET', '/holiday-calendar/holidays', holidays(year, {}, null));
++      expect(d.button(blocked).disabled).toBe(true);
++      await d.click(blocked);
++      expect(d.text).toContain(title);
++      expect(d.cell(date)).not.toBeNull();
++      await d.click(back);
++      expect(d.text).toContain(neighbor);
++      expect(d.button(blocked).disabled).toBe(false);
++      await d.click(blocked);
++      expect(d.text).toContain(title);
++      // afterEach 的 http.verify() 會確認沒有多發非法年度的請求
++      expect(d.alerts).toEqual([]);
++    },
++  );
++
+   it('日期按鈕讀得出完整日期與假日名稱', async () => {
+     await open();
+     expect(d.cell('2026-12-25').getAttribute('aria-label')).toBe('12 月 25 日，週五，行憲紀念日');
+diff --git a/frontend/src/app/shared/month-calendar.html b/frontend/src/app/shared/month-calendar.html
+index f563b7f..3e6f029 100644
+--- a/frontend/src/app/shared/month-calendar.html
++++ b/frontend/src/app/shared/month-calendar.html
+@@ -1,9 +1,9 @@
+ <div class="bar">
+-  <button type="button" class="nav" aria-label="上個月" (click)="move(-1)">
++  <button type="button" class="nav" aria-label="上個月" [disabled]="atStart()" (click)="move(-1)">
+     <svg aria-hidden="true" viewBox="0 0 18 18"><path d="M11 4 6 9l5 5" /></svg>
+   </button>
+   <h2 aria-live="polite">{{ title() }}</h2>
+-  <button type="button" class="nav" aria-label="下個月" (click)="move(1)">
++  <button type="button" class="nav" aria-label="下個月" [disabled]="atEnd()" (click)="move(1)">
+     <svg aria-hidden="true" viewBox="0 0 18 18"><path d="m7 4 5 5-5 5" /></svg>
+   </button>
+ </div>
+diff --git a/frontend/src/app/shared/month-calendar.scss b/frontend/src/app/shared/month-calendar.scss
+index f9f2aa2..ee3506d 100644
+--- a/frontend/src/app/shared/month-calendar.scss
++++ b/frontend/src/app/shared/month-calendar.scss
+@@ -29,6 +29,11 @@
+   color: var(--ink);
+   cursor: pointer;
+ 
++  &:disabled {
++    opacity: 0.4;
++    cursor: default;
++  }
++
+   svg {
+     width: 18px;
+     height: 18px;
+diff --git a/frontend/src/app/shared/month-calendar.ts b/frontend/src/app/shared/month-calendar.ts
+index e78abfd..448628e 100644
+--- a/frontend/src/app/shared/month-calendar.ts
++++ b/frontend/src/app/shared/month-calendar.ts
+@@ -1,6 +1,14 @@
+ import { Component, computed, effect, inject, input, model, output } from '@angular/core';
+ import { HolidayYears } from '../core/holiday-years';
+-import { addMonths, daysOfMonth, isWeekend, weekdayLabel, yearOf } from '../core/taiwan-date';
++import {
++  MAX_MONTH,
++  MIN_MONTH,
++  addMonths,
++  daysOfMonth,
++  isWeekend,
++  weekdayLabel,
++  yearOf,
++} from '../core/taiwan-date';
+ 
+ /** on：有效或將排入；keep：保留不動；cancel：將取消 */
+ export interface DateMark {
+@@ -30,6 +38,8 @@ export class MonthCalendar {
+   protected readonly title = computed(
+     () => `${this.year()} 年 ${Number(this.month().slice(5))} 月`,
+   );
++  protected readonly atStart = computed(() => this.month() <= MIN_MONTH);
++  protected readonly atEnd = computed(() => this.month() >= MAX_MONTH);
+   protected readonly data = computed(() => this.holidays.get(this.year()));
+ 
+   protected readonly cells = computed(() => {
