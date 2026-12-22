@@ -1,0 +1,42 @@
+.section {
+  padding: 20px;
+
+  h2 {
+    margin: 0 0 12px;
+  }
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+}
+
+.coverage {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    gap: 12px;
+    padding: 4px 0;
+  }
+}
+
+.ok {
+  color: var(--green);
+}
+
+.missing {
+  color: var(--red);
+}

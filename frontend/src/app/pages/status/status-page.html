@@ -1,0 +1,41 @@
+<main class="page page-narrow">
+  <h1>系統狀態</h1>
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  @if (health(); as h) {
+    <section class="card section">
+      <h2>後端</h2>
+      <dl>
+        <dt>API</dt>
+        <dd>{{ h.apiVersion }} · {{ h.status === 'ok' ? '正常' : '異常' }}</dd>
+        <dt>資料庫</dt>
+        <dd>{{ h.database === 'up' ? '已連線' : '未連線' }}</dd>
+        <dt>待執行 migration</dt>
+        <dd>{{ h.pendingMigrations ? '有，請執行 npm run migration:run' : '無' }}</dd>
+        <dt>台灣今日</dt>
+        <dd>{{ h.taiwanToday }}</dd>
+      </dl>
+    </section>
+
+    <section class="card section">
+      <h2>官方假日資料</h2>
+      <ul class="coverage">
+        @for (c of coverage(); track c.year) {
+          <li>
+            <strong>{{ c.year }}</strong>
+            @if (c.available) {
+              <span class="ok">已匯入完整資料</span>
+            } @else {
+              <span class="missing">缺資料：不能自動排程，只能手動指定日期</span>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  } @else if (!error()) {
+    <p>載入中…</p>
+  }
+</main>

@@ -1,0 +1,97 @@
+.create {
+  padding: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+label {
+  font-weight: 500;
+}
+
+.grow {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.full {
+  flex: 1 1 100%;
+}
+
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 12px 20px;
+  }
+
+  li + li {
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .error {
+    margin-top: 6px;
+  }
+}
+
+.view,
+.edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.swatch {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+}
+
+.name {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.color {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.confirm {
+  color: var(--red);
+}
+
+.actions {
+  display: inline-flex;
+  gap: 8px;
+
+  .btn {
+    padding: 0 16px;
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: 20px;
+  color: var(--muted);
+}

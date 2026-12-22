@@ -1,66 +1,32 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
+import { routes } from './app.routes';
 
-describe('App（M0 系統狀態頁）', () => {
-  let http: HttpTestingController;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    }).compileComponents();
-    http = TestBed.inject(HttpTestingController);
-  });
-
-  afterEach(() => http.verify());
-
-  it('顯示後端狀態與缺資料年度', async () => {
-    const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-
-    http.expectOne('/api/v1.1/health').flush({
-      status: 'ok',
-      database: 'up',
-      pendingMigrations: false,
-      taiwanToday: '2026-10-23',
-      apiVersion: 'v1.1',
+describe('App 外框與路由', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
     });
-    http.expectOne('/api/v1.1/holiday-calendar/coverage?years=2026,2027').flush([
-      {
-        year: 2026,
-        available: true,
-        versionId: 'v1',
-        sourceName: 's',
-        fetchedAt: null,
-        checksumSha256: 'x',
-      },
-      {
-        year: 2027,
-        available: false,
-        versionId: null,
-        sourceName: null,
-        fetchedAt: null,
-        checksumSha256: null,
-      },
-    ]);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('台灣今日');
-    expect(text).toContain('2026-10-23');
-    expect(text).toContain('已匯入完整資料');
-    expect(text).toContain('缺資料');
   });
 
-  it('後端無法連線時顯示錯誤', async () => {
+  it('顯示主選單與今天日期', async () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    http.expectOne('/api/v1.1/health').flush(null, { status: 0, statusText: 'Unknown Error' });
     await fixture.whenStable();
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('無法連線到後端 API');
+    const el = fixture.nativeElement as HTMLElement;
+    expect([...el.querySelectorAll('nav a')].map((a) => a.textContent)).toEqual([
+      '工作類型',
+      '系統狀態',
+    ]);
+    expect(el.querySelector('time')?.textContent).toMatch(/^\d{4}-\d\d-\d\d$/);
+  });
+
+  it('未知網址導到工作類型', async () => {
+    const harness = await RouterTestingHarness.create('/nope');
+    TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/v1.1/work-types');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('工作類型');
   });
 });

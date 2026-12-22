@@ -6,6 +6,7 @@ import { HolidayDataIncompleteError } from '../common/app-error';
 import { yearsBetween } from '../common/taiwan-date';
 import { HolidayCalendarDay } from '../entities/holiday-calendar-day.entity';
 import { HolidayCalendarVersion } from '../entities/holiday-calendar-version.entity';
+import type { YearHolidays } from './holiday-calendar.dto';
 import { parseOfficialCalendarCsv } from './official-calendar-csv.parser';
 
 export const DEFAULT_SOURCE_NAME =
@@ -184,6 +185,24 @@ export class HolidayCalendarService {
       years,
     );
     return new Map(rows.map((r) => [r.year, r.id]));
+  }
+
+  /** 該年度放假日與所屬版本，讓畫面標示與儲存排程時比對的是同一版本 */
+  async getYearHolidays(year: number): Promise<YearHolidays> {
+    const em = this.dataSource.manager;
+    const versions = await this.findActiveVersions(em, [year], { lock: false });
+    const versionId = versions.get(year);
+    if (!versionId) return { year, versionId: null, holidays: [] };
+    const rows = await em.getRepository(HolidayCalendarDay).find({
+      select: { date: true, note: true },
+      where: { versionId, isHoliday: true },
+      order: { date: 'ASC' },
+    });
+    return {
+      year,
+      versionId,
+      holidays: rows.map(({ date, note }) => ({ date, note })),
+    };
   }
 
   /** 指定版本中官方標示放假的日期（版本內容匯入後不會再改變） */

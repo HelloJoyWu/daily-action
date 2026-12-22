@@ -1,1 +1,153 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  --bg: #f4f6f3;
+  --surface: #ffffff;
+  --ink: #17231d;
+  --ink-soft: #45524a;
+  --muted: #56635b;
+  --line: #d5dcd6;
+  --line-soft: #e6ebe7;
+  --control: #8a968f;
+  --green: #12604a;
+  --green-dark: #0b4032;
+  --red: #b3321f;
+  --focus: #7db8a3;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.5 'Noto Sans TC',
+    'PingFang TC',
+    'Microsoft JhengHei',
+    system-ui,
+    sans-serif;
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+a {
+  color: var(--green);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.page-narrow {
+  max-width: 800px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--green);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--green);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--green-dark);
+    color: var(--green-dark);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.btn-primary {
+  background: var(--green);
+  color: #ffffff;
+
+  &:hover:not(:disabled) {
+    background: var(--green-dark);
+    color: #ffffff;
+  }
+}
+
+.btn-danger {
+  border-color: var(--red);
+  color: var(--red);
+
+  &:hover:not(:disabled) {
+    border-color: var(--red);
+    background: var(--red);
+    color: #ffffff;
+  }
+}
+
+.field {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+
+  &[aria-invalid='true'] {
+    border-color: var(--red);
+  }
+
+  &[type='color'] {
+    width: 88px;
+    padding: 4px;
+    cursor: pointer;
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--red);
+  font-size: 15px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -2,7 +2,7 @@ import { Transform } from 'class-transformer';
 import { IsInt, Max, Min } from 'class-validator';
 
 /** query string 只有文字，僅接受純數字，拒絕 "5abc"、"1e3"、空字串 */
-const QueryInt = () =>
+export const QueryInt = () =>
   Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value,
   );

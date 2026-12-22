@@ -1,6 +1,6 @@
 # M1 API 與交易契約草案
 
-狀態：SA 草案；PO 已於 2026-12-22 確認下列三項決策，技術評審已完成並納入本文件，見 `../qa/M1-契約技術評審.md`。後端 API 已實作，操作畫面尚未開始。日期：2026-12-22。
+狀態：SA 草案；PO 已於 2026-12-22 確認下列三項決策，技術評審已完成並納入本文件，見 `../qa/M1-契約技術評審.md`。後端 API 已實作，操作畫面進行中。日期：2026-12-22。
 
 ## PO 決策（2026-12-22 確認）
 
@@ -79,6 +79,10 @@ WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白�
 從 startDate 起（含當日）逐日往後尋找，收集指定數量的週一至週五且官方非放假日。週末一律排除，包括補班週六。逐年載入完整年度資料；走訪到缺資料年度即整體 422，`details.missingYears` 列出本次已知所需但缺少的年度，不回傳部分結果、不寫入排程。超出可接受日期範圍則 422。
 
 200 回應：`{workId,version,startDate,estimatedDurationDays,dates,retainedDates,cancelDates,calendarVersions}`；dates 為重新計算的遞增日期字串，calendarVersions 為 `{year,versionId}` 陣列。retainedDates 為早於 startDate 而保留的 ACTIVE 日期；cancelDates 為 startDate 當天及之後、不在 dates 內而將被取消的 ACTIVE 項目 `{date,source}`，兩者均依日期升序。介面須在確認前列出 cancelDates，並標示其中的手動日期（SA 提案）。預覽不變動 Work、PlannedDate 或 DailyRecord。
+
+## 年度放假日
+
+`GET /holiday-calendar/holidays?year=2026`，供月曆標示放假日。200 回應 `{year,versionId,holidays}`；holidays 為 `{date,note}` 陣列，依日期升序，包含官方標示放假的週末。缺完整資料的年度回 `versionId=null` 與空陣列。畫面儲存排程時，calendarVersions 應使用此處取得的 versionId，確保使用者看到的與後端檢核的是同一版本。
 
 ## 排程讀取與儲存
 

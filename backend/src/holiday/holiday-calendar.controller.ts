@@ -1,4 +1,5 @@
 import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
+import { HolidayQueryDto } from './holiday-calendar.dto';
 import { HolidayCalendarService } from './holiday-calendar.service';
 
 @Controller('holiday-calendar')
@@ -18,6 +19,12 @@ export class HolidayCalendarController {
       });
     }
     return this.service.getCoverage(list);
+  }
+
+  /** GET /api/v1.1/holiday-calendar/holidays?year=2026：供月曆標示放假日 */
+  @Get('holidays')
+  holidays(@Query() { year }: HolidayQueryDto) {
+    return this.service.getYearHolidays(year);
   }
 
   /** GET /api/v1.1/holiday-calendar/versions：所有匯入紀錄（含來源、checksum、是否啟用） */

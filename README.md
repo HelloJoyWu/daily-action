@@ -19,7 +19,7 @@
 └─ docker-compose.yml    開發用 MariaDB
 ```
 
-目前進度：**M1 後端 API 已完成，操作畫面尚未開始**。契約見 [docs/spec/M1-API與交易契約草案.md](docs/spec/M1-API與交易契約草案.md)，驗收狀態見 [docs/qa/M1-契約審查與驗收案例.md](docs/qa/M1-契約審查與驗收案例.md)。M0 詳見 [docs/M0-交付報告.md](docs/M0-交付報告.md)。
+目前進度：**M1 後端 API 已完成；操作畫面進行中（工作類型已完成）**。契約見 [docs/spec/M1-API與交易契約草案.md](docs/spec/M1-API與交易契約草案.md)，驗收狀態見 [docs/qa/M1-契約審查與驗收案例.md](docs/qa/M1-契約審查與驗收案例.md)。M0 詳見 [docs/M0-交付報告.md](docs/M0-交付報告.md)。
 
 ---
 
@@ -75,7 +75,7 @@ npm ci
 npm start                   # http://localhost:4200
 ```
 
-畫面顯示「資料庫：已連線」「待執行 migration：無」就表示前端、後端、資料庫都接好了。
+開啟「系統狀態」頁，顯示「資料庫：已連線」「待執行 migration：無」就表示前端、後端、資料庫都接好了。
 
 ### 4. 匯入官方假日資料
 

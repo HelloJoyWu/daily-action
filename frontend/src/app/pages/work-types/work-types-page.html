@@ -1,0 +1,135 @@
+<main class="page page-narrow">
+  <h1>工作類型</h1>
+
+  <form class="card create" novalidate (submit)="create($event)">
+    <div class="grow stack">
+      <label for="new-name">新類型名稱</label>
+      <input
+        id="new-name"
+        class="field"
+        type="text"
+        autocomplete="off"
+        [value]="draft().name"
+        [attr.aria-invalid]="!!createError()"
+        [attr.aria-describedby]="createError() ? 'new-name-error' : null"
+        (input)="patchDraft({ name: valueOf($event) })"
+      />
+    </div>
+    <div class="stack">
+      <label for="new-color">顏色</label>
+      <input
+        id="new-color"
+        class="field"
+        type="color"
+        [value]="draft().color"
+        (input)="patchDraft({ color: valueOf($event) })"
+      />
+    </div>
+    <button type="submit" class="btn btn-primary" [disabled]="busy()">新增類型</button>
+    @if (createError(); as message) {
+      <p id="new-name-error" class="error full" role="alert">{{ message }}</p>
+    }
+  </form>
+
+  <p class="visually-hidden" role="status">{{ notice() }}</p>
+
+  @if (loadError(); as message) {
+    <div class="load-error">
+      <p class="error" role="alert">{{ message }}</p>
+      <button type="button" class="btn" (click)="load()">重新載入</button>
+    </div>
+  }
+
+  @if (types(); as list) {
+    @if (list.length) {
+      <ul class="card list" aria-label="工作類型清單">
+        @for (t of list; track t.id) {
+          @let state = row()?.id === t.id ? row() : null;
+          <li>
+            @if (state?.mode === 'edit') {
+              <form class="edit" novalidate (submit)="saveRow($event, t.id)">
+                <input
+                  class="field grow"
+                  type="text"
+                  autocomplete="off"
+                  aria-label="名稱"
+                  [id]="'name-' + t.id"
+                  [value]="state!.draft.name"
+                  [attr.aria-invalid]="!!state!.error"
+                  [attr.aria-describedby]="state!.error ? 'error-' + t.id : null"
+                  (input)="patchRow({ name: valueOf($event) })"
+                />
+                <input
+                  class="field"
+                  type="color"
+                  aria-label="顏色"
+                  [value]="state!.draft.color"
+                  (input)="patchRow({ color: valueOf($event) })"
+                />
+                <span class="actions">
+                  <button type="submit" class="btn btn-primary" [disabled]="busy()">儲存</button>
+                  <button type="button" class="btn" (click)="closeRow(t.id)">取消</button>
+                </span>
+              </form>
+            } @else {
+              <div class="view">
+                <span class="swatch" aria-hidden="true" [style.background]="t.color"></span>
+                <span class="name">{{ t.name }}</span>
+                @if (state?.mode === 'delete') {
+                  <span class="confirm">確定刪除？無法復原。</span>
+                  <span class="actions">
+                    <button
+                      type="button"
+                      class="btn btn-danger"
+                      [attr.aria-label]="'確定刪除 ' + t.name"
+                      [disabled]="busy()"
+                      (click)="remove(t)"
+                    >
+                      刪除
+                    </button>
+                    <button
+                      type="button"
+                      class="btn"
+                      [id]="'keep-' + t.id"
+                      (click)="closeRow(t.id)"
+                    >
+                      保留
+                    </button>
+                  </span>
+                } @else {
+                  <span class="color">{{ t.color }}</span>
+                  <span class="actions">
+                    <button
+                      type="button"
+                      class="btn"
+                      [id]="'edit-' + t.id"
+                      [attr.aria-label]="'修改 ' + t.name"
+                      (click)="startEdit(t)"
+                    >
+                      修改
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-danger"
+                      [attr.aria-label]="'刪除 ' + t.name"
+                      (click)="askDelete(t)"
+                    >
+                      刪除
+                    </button>
+                  </span>
+                }
+              </div>
+            }
+            @if (state?.error; as message) {
+              <p class="error" role="alert" [id]="'error-' + t.id">{{ message }}</p>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="card empty">還沒有工作類型。先在上面新增一個，建立工作時就能選。</p>
+    }
+  } @else if (!loadError()) {
+    <p>載入中…</p>
+  }
+</main>
