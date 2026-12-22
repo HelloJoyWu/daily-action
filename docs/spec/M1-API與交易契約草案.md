@@ -1,6 +1,16 @@
 # M1 API 與交易契約草案
 
-狀態：SA 草案，供審閱；尚未開放 M1 全面開工。日期：2026-12-22。
+狀態：SA 草案；PO 已於 2026-12-22 確認下列三項決策，技術評審尚未完成，尚未開放 M1 全面開工。日期：2026-12-22。
+
+## PO 決策（2026-12-22 確認）
+
+決策來源：本專案對話中，PO 回覆「1 接受重建基線、2 可以、3 保留起始日前的」。
+
+| ID | 決策 |
+|---|---|
+| M1-D1 | 接受以本次重建的契約範圍作為 V1.1 基線，不再以取得原始規格書為開工前提。 |
+| M1-D2 | 已完成的工作仍可修改基本資料，但禁止修改排程。 |
+| M1-D3 | 重新自動排程時，保留起始日之前的有效日期，只替換起始日當天及之後的日期。 |
 
 ## 依據與適用範圍
 
@@ -11,7 +21,7 @@
 
 本文件除明確引述已確認規則外，端點細節、DTO、鎖定、錯誤碼與重送方式均為此次 SA 設計提案，不宣稱為既有實作或原始需求。
 
-原始《日有作為-V1.1-開發規格書.md》尚未取得，無法確認未變更需求是否完整。交接單明定不能取代原規格（交接單第 5 行）。本文件可供技術評審，不能據此宣稱 V1.1 原需求已完整覆蓋。取得原規格後必須逐條對照；若無法取得，須由 PO 明確接受本次重建的範圍作為基線。
+原始《日有作為-V1.1-開發規格書.md》尚未取得。交接單明定不能取代原規格（交接單第 5 行），因此 PO 已明確接受本次重建的範圍作為基線（M1-D1）。此決策不代表原需求已完整覆蓋；日後若取得原規格，須逐條對照，差異以變更需求處理。
 
 M1 包含工作類型、工作基本資料、排程、完成／重新開啟、未排程查詢；DailyRecord 寫入與工時總量屬 M2，月曆整合介面屬 M3。
 
@@ -55,7 +65,7 @@ WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白�
 
 基本資料欄位為 workTypeId,title,estimatedDurationDays,outputModes,startDate。title 修剪後非空、最多 200 個 Unicode 碼點；outputModes 為 ADD／UPDATE 的非空集合，拒絕重複與未知值。POST 未給 startDate 視為 null；PATCH 未給欄位代表不變，只有 startDate 可設 null。
 
-一般儲存不新增／取消／移動排程，不寫入 DailyRecord。完成工作仍可修改基本資料，禁止修改排程；此為 SA 提案，待原規格核對。
+一般儲存不新增／取消／移動排程，不寫入 DailyRecord。完成工作仍可修改基本資料，禁止修改排程（M1-D2）。
 
 清單依 createdAt 降序、id 升序；status 只接受 IN_PROGRESS／COMPLETED。未刪除的 WorkType 才可引用；不存在回傳 404。軟刪除工作在一般讀取與修改一律回傳 404，無復原 API。刪除只更新 deletedAt 與版本，不取消或移除既有 PlannedDate，不改寫 DailyRecord；M2 工時統計必須排除已刪除工作。
 
@@ -67,7 +77,7 @@ WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白�
 
 從 startDate 起（含當日）逐日往後尋找，收集指定數量的週一至週五且官方非放假日。週末一律排除，包括補班週六。逐年載入完整年度資料；走訪到缺資料年度即整體 422，`details.missingYears` 列出本次已知所需但缺少的年度，不回傳部分結果、不寫入排程。超出可接受日期範圍則 422。
 
-200 回應：`{workId,version,startDate,estimatedDurationDays,dates,calendarVersions}`；dates 為遞增日期字串，calendarVersions 為 `{year,versionId}` 陣列。預覽不變動 Work、PlannedDate 或 DailyRecord。
+200 回應：`{workId,version,startDate,estimatedDurationDays,dates,retainedDates,cancelDates,calendarVersions}`；dates 為重新計算的遞增日期字串，calendarVersions 為 `{year,versionId}` 陣列。retainedDates 為早於 startDate 而保留的 ACTIVE 日期；cancelDates 為 startDate 當天及之後、不在 dates 內而將被取消的 ACTIVE 項目 `{date,source}`，兩者均依日期升序。介面須在確認前列出 cancelDates，並標示其中的手動日期（SA 提案）。預覽不變動 Work、PlannedDate 或 DailyRecord。
 
 ## 排程讀取與儲存
 
@@ -84,14 +94,18 @@ WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白�
 }
 ```
 
-- 此為完整 ACTIVE 日期集合替換；空集合表示取消全部排程。日期不得重複，最大集合長度 65535（技術限制）。
+- MANUAL：dates 為完整 ACTIVE 日期集合替換；空集合表示取消全部排程。
+- AUTO：只替換 startDate 當天及之後的 ACTIVE 日期；早於 startDate 的 ACTIVE 日期一律保留原列，不論來源，也不得放入 dates（M1-D3）。
+- 目標集合：MANUAL 為 dates；AUTO 為「早於 startDate 的既有 ACTIVE 日期」加上 dates。
+- dates 不得重複，最大長度 65535（技術限制）。
 - mode 為 AUTO 或 MANUAL，套用於本次新增日期。既有保留日期的 source、版本與確認旗標不變；不可藉重送覆寫其歷史。
-- AUTO 另必填 `startDate,estimatedDurationDays`，dates 必須與伺服器重新計算結果完全相同；新增列 source=AUTO、兩確認旗標 false、calendarVersionId 必填。此參數不改寫 Work。
+- AUTO 另必填 `startDate,estimatedDurationDays`，dates 必須與伺服器從 startDate 重新計算的結果完全相同，保留日期不計入 estimatedDurationDays，因此儲存後 plannedDateCount 可大於該值；新增列 source=AUTO、兩確認旗標 false、calendarVersionId 必填。此參數不改寫 Work。
 - MANUAL 新增日期：完整資料且非候選工作日需 holidayOverride=true；缺年度資料需 unverifiedConfirmed=true。若缺資料日又是週末，兩個旗標都必須 true。完整資料的正常工作日不要求確認。
 - calendarVersions 必須涵蓋所有需檢核年度；缺年度以 versionId=null 表示。儲存時若目前完整啟用版本與預覽／確認時不同，回傳 409 CALENDAR_CHANGED，要求重新顯示檢核結果並確認。
 - 新增手動列使用交易內檢核的完整版本；缺資料時 calendarVersionId=null。多餘、矛盾的旗標須拒絕，不由伺服器替使用者假定已確認。
 - 成功 200 回傳 `{work,activePlannedDates}`，ACTIVE 日期依日期升序。
-- 原 ACTIVE 且仍在集合：保留原列；原 ACTIVE 被移除：改 CANCELLED、USER_REMOVED、設定 cancelledAt；新加入：插入新 UUID。歷史 CANCELLED 不重新啟用。
+- AUTO 時，startDate 當天及之後的既有手動日期若不在 dates 內，同樣取消；若在 dates 內則保留原列與其 MANUAL 來源。此為 SA 依 M1-D3 的預設處理，PO 可另行調整。
+- 原 ACTIVE 且仍在目標集合：保留原列；原 ACTIVE 不在目標集合：改 CANCELLED、USER_REMOVED、設定 cancelledAt；新加入：插入新 UUID。歷史 CANCELLED 不重新啟用。
 - AUTO 必須經預覽／確認／儲存的 UI 流程；後端不可只相信客戶端 source 或日期集合，必須重新檢核。既有保留列可不重新驗證，新版本不得偷偷改寫其證據。
 
 ## 完成與重新開啟
@@ -136,8 +150,8 @@ WorkType DTO 為 `id,name,color,createdAt,updatedAt`。name 去除前後空白�
 
 ## 交付閘門與待核對事項
 
-- 原始規格未取得：不得宣稱此草案保留全部 V1.1 需求。檢索範圍與結果見 `../qa/M1-契約審查與驗收案例.md`。
-- 本次 SA 新定細節須經契約評審；特別是完成後基本資料編輯、既有定序的非英文唯一性、日期範圍、列表排序與無版本 WorkType 修改。
+- 原始規格未取得，PO 已接受重建基線（M1-D1）；仍不得宣稱此草案保留全部 V1.1 需求。檢索範圍與結果見 `../qa/M1-契約審查與驗收案例.md`。
+- 本次 SA 新定細節須經契約評審；特別是 AUTO 對起始日後手動日期的處理、既有定序的非英文唯一性、日期範圍、列表排序與無版本 WorkType 修改。
 - A5、A6、A8 留 M2 前確認；不影響本文件規定的 DailyRecord 不變性。
 - Developer 應以後續 commit 更新過時註解、補 migration 差異與交易設計；本次只建立 SA／QA 文件。
 - QA 案例見 `../qa/M1-契約審查與驗收案例.md`；所有新增流程維持 Not Run。
