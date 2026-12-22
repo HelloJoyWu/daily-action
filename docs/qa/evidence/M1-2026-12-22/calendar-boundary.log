@@ -1,0 +1,7 @@
+(node:47101) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///Users/hitrustmc/Desktop/project/9a/daily-action/frontend/src/app/core/taiwan-date.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /Users/hitrustmc/Desktop/project/9a/daily-action/frontend/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+9999-12 + 1 = +010000
+RangeError: Invalid time value
+1000-01 - 1 = 0999-12

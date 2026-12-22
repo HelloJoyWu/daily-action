@@ -1,0 +1,10 @@
+
+> worklog-backend@0.0.1 test
+> jest --runInBand
+
+
+Test Suites: 5 passed, 5 total
+Tests:       57 passed, 57 total
+Snapshots:   0 total
+Time:        2.22 s
+Ran all test suites.
