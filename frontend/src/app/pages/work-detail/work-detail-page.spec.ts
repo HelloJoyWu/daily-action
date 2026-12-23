@@ -1,4 +1,4 @@
-import { holidays, page, planned, work, workType } from '../../testing/fixtures';
+import { holidays, page, planned, record, work, workType } from '../../testing/fixtures';
 import { PageDriver, freezeToday, stubDialog } from '../../testing/page-driver';
 
 const DATES = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-26', '2026-12-31'];
@@ -6,7 +6,14 @@ const DATES = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-26', '2026-12-
 describe('WorkDetailPage', () => {
   let d: PageDriver;
 
+  const replyRecords = (items: object[] = [], change = {}) =>
+    d.reply('GET', '/works/w1/daily-records', {
+      ...page(items),
+      totalHours: 0,
+      ...change,
+    });
   const replyLoad = async (change = {}, dates = DATES) => {
+    await replyRecords();
     await d.reply('GET', '/work-types', page([workType('t1', 'BOM')]));
     await d.reply(
       'GET',
@@ -141,6 +148,38 @@ describe('WorkDetailPage', () => {
     expect(d.el.querySelector('.history')).toBeNull();
   });
 
+  it('工作紀錄：累計時數、連到當天、可載入更早的', async () => {
+    await d.open('/works/w1');
+    await replyRecords([record('r1', { content: '第一行\n第二行' })], {
+      total: 21,
+      totalHours: 30.5,
+    });
+    await d.reply('GET', '/work-types', page([]));
+    await d.reply('GET', '/works/w1', work('w1'));
+    await d.reply('GET', '/works/w1/schedule', page([]));
+    await d.reply('GET', '/holiday-calendar/holidays', holidays(2026));
+    expect(d.text).toContain('累計 30.5 小時');
+    expect(d.el.querySelector('.records a[href="/daily?date=2026-12-23"]')).not.toBeNull();
+    expect(d.el.querySelector('a[href="/daily?work=w1"]')).not.toBeNull();
+    await d.click('看更早的紀錄');
+    const req = await replyRecords([record('r2')], { page: 2, total: 21, totalHours: 30.5 });
+    expect(req.params.get('page')).toBe('2');
+    expect(d.el.querySelectorAll('.records li')).toHaveLength(2);
+  });
+
+  it('紀錄載入失敗時，其他內容照常顯示', async () => {
+    await d.open('/works/w1');
+    await d.fail('GET', '/works/w1/daily-records', 'INTERNAL_ERROR', 500);
+    await d.reply('GET', '/work-types', page([]));
+    await d.reply('GET', '/works/w1', work('w1'));
+    await d.reply('GET', '/works/w1/schedule', page([]));
+    await d.reply('GET', '/holiday-calendar/holidays', holidays(2026));
+    expect(d.text).toContain('工作 w1');
+    await d.click('重新載入紀錄');
+    await replyRecords();
+    expect(d.text).toContain('還沒有紀錄');
+  });
+
   it('假日載入失敗時仍看得到排程，可以重試', async () => {
     await d.open('/works/w1');
     await replyLoad();
@@ -153,6 +192,7 @@ describe('WorkDetailPage', () => {
 
   it('工作不存在', async () => {
     await d.open('/works/w1');
+    await d.fail('GET', '/works/w1/daily-records', 'WORK_NOT_FOUND', 404);
     await d.reply('GET', '/work-types', page([]));
     await d.fail('GET', '/works/w1', 'WORK_NOT_FOUND', 404);
     expect(d.alerts).toEqual(['訊息 WORK_NOT_FOUND']);

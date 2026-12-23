@@ -1,4 +1,11 @@
-import type { PlannedDate, Work, WorkType, YearHolidays } from '../core/api.service';
+import type {
+  DayView,
+  PlannedDate,
+  Work,
+  WorkSummary,
+  WorkType,
+  YearHolidays,
+} from '../core/api.service';
 
 export const workType = (id: string, name: string): WorkType => ({
   id,
@@ -53,3 +60,38 @@ export const page = <T>(items: T[], change: object = {}) => ({
   total: items.length,
   ...change,
 });
+
+export const summary = (id: string, title = `工作 ${id}`): WorkSummary => ({
+  id,
+  title,
+  status: 'IN_PROGRESS',
+  workTypeId: 't1',
+});
+
+export const record = (id: string, change: Partial<DayView['items'][number]> = {}) => ({
+  id,
+  workId: 'w1',
+  date: '2026-12-23',
+  durationHours: 1.5,
+  content: `內容 ${id}`,
+  version: 1,
+  createdAt: '',
+  updatedAt: '',
+  work: summary('w1'),
+  ...change,
+});
+
+export const dayView = (
+  date: string,
+  items: DayView['items'] = [],
+  plannedWorks: WorkSummary[] = [],
+): DayView => {
+  const total = items.reduce((n, r) => n + Math.round(r.durationHours * 10), 0);
+  return {
+    date,
+    totalHours: total / 10,
+    remainingHours: (240 - total) / 10,
+    items,
+    plannedWorks,
+  };
+};

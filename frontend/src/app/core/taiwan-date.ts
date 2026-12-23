@@ -20,6 +20,19 @@ export function isWeekend(date: string): boolean {
   return [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
 }
 
+export function addDays(date: string, count: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + count);
+  return d.toISOString().slice(0, 10);
+}
+
+/** 真實存在且在後端接受範圍內的 YYYY-MM-DD */
+export function isValidDate(value: string): boolean {
+  if (!/^[1-9]\d{3}-\d\d-\d\d$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
 export function yearOf(date: string): number {
   return Number(date.slice(0, 4));
 }

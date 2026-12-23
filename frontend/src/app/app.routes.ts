@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { DailyPage } from './pages/daily/daily-page';
 import { AutoSchedulePage } from './pages/schedule/auto-schedule-page';
 import { ManualSchedulePage } from './pages/schedule/manual-schedule-page';
 import { StatusPage } from './pages/status/status-page';
@@ -14,6 +15,7 @@ export const routes: Routes = [
   { path: 'works/:id/auto', component: AutoSchedulePage, title: '自動排程｜日有作為' },
   { path: 'works/:id/manual', component: ManualSchedulePage, title: '手動調整｜日有作為' },
   { path: 'works/:id/edit', component: WorkFormPage, title: '修改工作｜日有作為' },
+  { path: 'daily', component: DailyPage, title: '每日紀錄｜日有作為' },
   { path: 'work-types', component: WorkTypesPage, title: '工作類型｜日有作為' },
   { path: 'status', component: StatusPage, title: '系統狀態｜日有作為' },
   { path: '**', redirectTo: 'works' },

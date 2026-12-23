@@ -1,7 +1,9 @@
 import {
+  addDays,
   addMonths,
   daysOfMonth,
   initialMonth,
+  isValidDate,
   isWeekend,
   listDates,
   taiwanToday,
@@ -44,6 +46,18 @@ describe('taiwan-date', () => {
     expect(listDates(['2026-12-01', '2026-12-02', '2026-12-03'], '2026-12-22', 2)).toBe(
       '12/1、12/2 等 3 天',
     );
+  });
+
+  it('addDays 跨月跨年', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2028-03-01', -1)).toBe('2028-02-29');
+  });
+
+  it('isValidDate', () => {
+    expect(isValidDate('2028-02-29')).toBe(true);
+    for (const v of ['2026-02-29', '2026-1-1', '', '12026-01-01', '0999-01-01', '2026-13-01']) {
+      expect(isValidDate(v)).toBe(false);
+    }
   });
 
   it('星期', () => {

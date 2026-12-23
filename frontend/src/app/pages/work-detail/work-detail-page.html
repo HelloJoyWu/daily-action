@@ -105,6 +105,44 @@
       </section>
     </div>
 
+    <section class="card records" aria-labelledby="records-title">
+      <div class="between">
+        <div class="heading">
+          <h2 id="records-title">工作紀錄</h2>
+          @if (records(); as r) {
+            <span class="muted">累計 {{ r.totalHours }} 小時</span>
+          }
+        </div>
+        <a class="btn" routerLink="/daily" [queryParams]="{ work: w.id }">填今天的紀錄</a>
+      </div>
+      @if (recordsError(); as message) {
+        <div class="row">
+          <p class="error" role="alert">{{ message }}</p>
+          <button type="button" class="btn" (click)="loadRecords(1)">重新載入紀錄</button>
+        </div>
+      }
+      @if (records(); as r) {
+        @if (r.items.length) {
+          <ul class="history">
+            @for (item of r.items; track item.id) {
+              <li>
+                <a routerLink="/daily" [queryParams]="{ date: item.date }">{{ item.date }}</a>
+                <strong>{{ item.durationHours }} 小時</strong>
+                <p>{{ item.content }}</p>
+              </li>
+            }
+          </ul>
+          @if (r.items.length < r.total) {
+            <button type="button" class="btn start" (click)="loadRecords(r.page + 1)">
+              看更早的紀錄
+            </button>
+          }
+        } @else {
+          <p class="muted">還沒有紀錄。</p>
+        }
+      }
+    </section>
+
     @if (dialog() === 'complete') {
       <app-confirm-dialog
         [heading]="'把「' + w.title + '」標示完成？'"

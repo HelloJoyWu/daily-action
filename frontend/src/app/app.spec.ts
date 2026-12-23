@@ -19,6 +19,7 @@ describe('App 外框與路由', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect([...el.querySelectorAll('nav a')].map((a) => a.textContent)).toEqual([
       '工作',
+      '每日紀錄',
       '工作類型',
       '系統狀態',
     ]);

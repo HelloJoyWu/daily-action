@@ -1,0 +1,52 @@
+form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 16px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+label {
+  font-weight: 500;
+}
+
+.hours {
+  grid-column: 3;
+  max-width: 220px;
+
+  input {
+    width: 96px;
+  }
+}
+
+.with-unit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.content,
+.buttons {
+  grid-column: 1 / -1;
+}
+
+textarea.field {
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+@media (max-width: 640px) {
+  form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hours {
+    grid-column: 1;
+    max-width: none;
+  }
+}

@@ -1,0 +1,84 @@
+<form novalidate (submit)="submit($event)">
+  <div class="stack workId">
+    <label [for]="prefix() + '-workId'">工作</label>
+    <select
+      [id]="prefix() + '-workId'"
+      class="field"
+      [attr.aria-invalid]="!!errors().workId"
+      [attr.aria-describedby]="errors().workId ? prefix() + '-workId-error' : null"
+      (change)="set('workId', $event)"
+    >
+      <option value="" disabled [selected]="!value().workId">請選擇</option>
+      @for (g of groups(); track g.label) {
+        @if (g.works.length) {
+          <optgroup [label]="g.label">
+            @for (w of g.works; track w.id) {
+              <option [value]="w.id" [selected]="value().workId === w.id">{{ w.title }}</option>
+            }
+          </optgroup>
+        }
+      }
+    </select>
+    @if (errors().workId; as message) {
+      <p class="error" role="alert" [id]="prefix() + '-workId-error'">{{ message }}</p>
+    }
+  </div>
+  @if (showDate()) {
+    <div class="stack date">
+      <label [for]="prefix() + '-date'">日期</label>
+      <input
+        [id]="prefix() + '-date'"
+        class="field"
+        [attr.aria-invalid]="!!errors().date"
+        [attr.aria-describedby]="errors().date ? prefix() + '-date-error' : null"
+        type="date"
+        min="1000-01-01"
+        [max]="today()"
+        [value]="value().date"
+        (input)="set('date', $event)"
+      />
+      @if (errors().date; as message) {
+        <p class="error" role="alert" [id]="prefix() + '-date-error'">{{ message }}</p>
+      }
+    </div>
+  }
+  <div class="stack hours">
+    <label [for]="prefix() + '-hours'">時數</label>
+    <div class="with-unit">
+      <input
+        [id]="prefix() + '-hours'"
+        class="field"
+        [attr.aria-invalid]="!!errors().hours"
+        [attr.aria-describedby]="errors().hours ? prefix() + '-hours-error' : null"
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        [value]="value().hours"
+        (input)="set('hours', $event)"
+      />
+      小時
+    </div>
+    @if (errors().hours; as message) {
+      <p class="error" role="alert" [id]="prefix() + '-hours-error'">{{ message }}</p>
+    }
+  </div>
+  <div class="stack content">
+    <label [for]="prefix() + '-content'">做了什麼</label>
+    <textarea
+      [id]="prefix() + '-content'"
+      class="field"
+      [attr.aria-invalid]="!!errors().content"
+      [attr.aria-describedby]="errors().content ? prefix() + '-content-error' : null"
+      rows="3"
+      [value]="value().content"
+      (input)="set('content', $event)"
+    ></textarea>
+    @if (errors().content; as message) {
+      <p class="error" role="alert" [id]="prefix() + '-content-error'">{{ message }}</p>
+    }
+  </div>
+  <div class="row buttons">
+    <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ submitLabel() }}</button>
+    <ng-content />
+  </div>
+</form>

@@ -8,6 +8,7 @@ import {
   PlannedDate,
   WORK_STATUS_LABEL,
   Work,
+  WorkRecords,
   WorkType,
 } from '../../core/api.service';
 import { HolidayYears } from '../../core/holiday-years';
@@ -39,6 +40,9 @@ export class WorkDetailPage implements OnInit {
   protected readonly active = signal<PlannedDate[]>([]);
   /** null 代表沒有展開 */
   protected readonly cancelled = signal<PlannedDate[] | null>(null);
+  /** 已載入的工作紀錄；可往前載入更早的頁 */
+  protected readonly records = signal<WorkRecords | null>(null);
+  protected readonly recordsError = signal<string | null>(null);
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly dialog = signal<'complete' | 'delete' | null>(null);
@@ -79,6 +83,7 @@ export class WorkDetailPage implements OnInit {
     this.loadError.set(null);
     this.cancelled.set(null);
     const id = this.id();
+    this.loadRecords(1);
     forkJoin({
       // 先讀工作再讀排程：若中間有人修改，之後送出的版本會過期而被擋下，不會誤用
       main: this.api
@@ -105,6 +110,17 @@ export class WorkDetailPage implements OnInit {
         }
       },
       error: (e: unknown) => this.loadError.set(toApiError(e).message),
+    });
+  }
+
+  protected loadRecords(page: number): void {
+    this.recordsError.set(null);
+    this.api.workRecords(this.id(), page).subscribe({
+      next: (next) =>
+        this.records.update((old) =>
+          page === 1 || !old ? next : { ...next, items: [...old.items, ...next.items] },
+        ),
+      error: (e: unknown) => this.recordsError.set(toApiError(e).message),
     });
   }
 

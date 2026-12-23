@@ -28,6 +28,7 @@ nav {
     border-bottom: 3px solid transparent;
     color: var(--ink-soft);
     text-decoration: none;
+    white-space: nowrap;
   }
 
   a.active {
@@ -47,5 +48,15 @@ nav {
     color: var(--ink);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (max-width: 480px) {
+  nav {
+    margin-inline: -8px;
+
+    a {
+      padding-inline: 8px;
+    }
   }
 }

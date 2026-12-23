@@ -118,6 +118,37 @@ export interface SaveScheduleInput {
   estimatedDurationDays?: number;
 }
 
+export interface DailyRecordInput {
+  workId: string;
+  date: string;
+  /** 0.1～24，小數 1 位 */
+  durationHours: number;
+  content: string;
+}
+
+export interface DailyRecord extends DailyRecordInput {
+  id: string;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type WorkSummary = Pick<Work, 'id' | 'title' | 'status' | 'workTypeId'>;
+
+export interface DayView {
+  date: string;
+  totalHours: number;
+  remainingHours: number;
+  items: (DailyRecord & { work: WorkSummary })[];
+  /** 當天有有效排程的工作 */
+  plannedWorks: WorkSummary[];
+}
+
+export interface WorkRecords extends Page<DailyRecord> {
+  /** 該工作全部紀錄的總和，不限本頁 */
+  totalHours: number;
+}
+
 export interface WorkFilter {
   page: number;
   pageSize: number;
@@ -212,6 +243,33 @@ export class ApiService {
 
   saveSchedule(id: string, input: SaveScheduleInput): Observable<unknown> {
     return this.http.put(`${API_BASE}/works/${id}/schedule`, input);
+  }
+
+  /** 全部未刪除的工作，供選單使用 */
+  allWorks(): Observable<Work[]> {
+    return this.all<Work>('/works');
+  }
+
+  day(date: string): Observable<DayView> {
+    return this.http.get<DayView>(`${API_BASE}/daily-records`, { params: { date } });
+  }
+
+  workRecords(workId: string, page: number): Observable<WorkRecords> {
+    return this.http.get<WorkRecords>(`${API_BASE}/works/${workId}/daily-records`, {
+      params: { page, pageSize: 20 },
+    });
+  }
+
+  createRecord(input: DailyRecordInput): Observable<DailyRecord> {
+    return this.http.post<DailyRecord>(`${API_BASE}/daily-records`, input);
+  }
+
+  updateRecord(id: string, version: number, input: DailyRecordInput): Observable<DailyRecord> {
+    return this.http.patch<DailyRecord>(`${API_BASE}/daily-records/${id}`, { version, ...input });
+  }
+
+  deleteRecord(id: string, version: number): Observable<void> {
+    return this.http.delete<void>(`${API_BASE}/daily-records/${id}`, { body: { version } });
   }
 
   /** 讀完所有分頁 */

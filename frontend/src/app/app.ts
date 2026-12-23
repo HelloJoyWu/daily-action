@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { taiwanToday, weekdayLabel } from './core/taiwan-date';
+import { weekdayLabel } from './core/taiwan-date';
+import { Today } from './core/today';
 
 /** 所有頁面共用的外框：標題列與主選單 */
 @Component({
@@ -10,6 +11,6 @@ import { taiwanToday, weekdayLabel } from './core/taiwan-date';
   styleUrl: './app.scss',
 })
 export class App {
-  protected readonly today = taiwanToday();
-  protected readonly weekday = weekdayLabel(this.today);
+  protected readonly today = inject(Today).date;
+  protected readonly weekday = computed(() => weekdayLabel(this.today()));
 }

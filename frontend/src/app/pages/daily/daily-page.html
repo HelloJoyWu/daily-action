@@ -1,0 +1,160 @@
+<main class="page narrow">
+  <div class="between">
+    <h1>每日紀錄</h1>
+    <div class="row">
+      <button type="button" class="btn nav" aria-label="前一天" (click)="goTo(previous())">
+        <svg aria-hidden="true" viewBox="0 0 18 18"><path d="M11 4 6 9l5 5" /></svg>
+      </button>
+      <input
+        class="field"
+        type="date"
+        aria-label="日期"
+        min="1000-01-01"
+        [max]="today()"
+        [value]="date()"
+        (change)="pickDate($event)"
+      />
+      <span>{{ weekday() }}</span>
+      <button
+        type="button"
+        class="btn nav"
+        aria-label="後一天"
+        [disabled]="isToday()"
+        (click)="goTo(next())"
+      >
+        <svg aria-hidden="true" viewBox="0 0 18 18"><path d="m7 4 5 5-5 5" /></svg>
+      </button>
+      @if (!isToday()) {
+        <button type="button" class="btn" (click)="goTo(today())">回到今天</button>
+      }
+    </div>
+  </div>
+
+  @if (loadError(); as message) {
+    <div class="row">
+      <p class="error" role="alert">{{ message }}</p>
+      <button type="button" class="btn" (click)="reload()">重新載入</button>
+    </div>
+  }
+
+  @if (day(); as d) {
+    <section class="card total" aria-label="當日時數">
+      <span
+        >已填 <strong>{{ d.totalHours }}</strong> 小時</span
+      >
+      <span class="muted">{{
+        d.remainingHours ? '還能填 ' + d.remainingHours + ' 小時' : '已經填滿 24 小時'
+      }}</span>
+      <progress aria-hidden="true" max="24" [value]="d.totalHours"></progress>
+    </section>
+  }
+
+  <section class="card box" aria-labelledby="new-title">
+    <h2 id="new-title">新增 {{ date() }} 的紀錄</h2>
+    <app-record-form
+      #newForm
+      prefix="new"
+      submitLabel="新增紀錄"
+      [groups]="groups()"
+      [today]="today()"
+      [busy]="busy()"
+      [(value)]="draft"
+      [(errors)]="draftErrors"
+      (save)="create($event)"
+    />
+    @if (createError(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  </section>
+
+  <p class="status" role="status">{{ notice() }}</p>
+
+  @if (day(); as d) {
+    @if (d.items.length) {
+      <ul class="card list" aria-label="當日紀錄">
+        @for (r of d.items; track r.id) {
+          @let state = row()?.record?.id === r.id ? row() : null;
+          <li>
+            @if (state?.mode === 'edit') {
+              <app-record-form
+                [prefix]="'edit-' + r.id"
+                submitLabel="儲存"
+                [showDate]="true"
+                [groups]="groups()"
+                [today]="today()"
+                [busy]="busy()"
+                [value]="state!.value"
+                (valueChange)="patchRow({ value: $event })"
+                [errors]="state!.errors"
+                (errorsChange)="patchRow({ errors: $event })"
+                (save)="update(state!, $event)"
+              >
+                <button type="button" class="btn" (click)="close(r.id)">取消</button>
+              </app-record-form>
+            } @else {
+              @let type = typeById().get(r.work.workTypeId);
+              <div class="head">
+                <a [routerLink]="['/works', r.workId]">{{ r.work.title }}</a>
+                <span class="type-chip muted" [style.--type-color]="type?.color">{{
+                  type?.name
+                }}</span>
+                <strong>{{ r.durationHours }} 小時</strong>
+              </div>
+              <p class="content">{{ r.content }}</p>
+              @if (state?.mode === 'delete') {
+                <div class="row">
+                  <span class="confirm">確定刪除？無法復原。</span>
+                  <button
+                    type="button"
+                    class="btn btn-danger"
+                    [disabled]="busy()"
+                    (click)="remove(state!)"
+                  >
+                    刪除紀錄
+                  </button>
+                  <button type="button" class="btn" [id]="'keep-' + r.id" (click)="close(r.id)">
+                    保留
+                  </button>
+                </div>
+              } @else {
+                <div class="row">
+                  <button
+                    type="button"
+                    class="btn"
+                    [id]="'open-' + r.id"
+                    [attr.aria-label]="'修改 ' + r.work.title + ' ' + r.durationHours + ' 小時'"
+                    (click)="open(r, 'edit')"
+                  >
+                    修改
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-danger"
+                    [attr.aria-label]="'刪除 ' + r.work.title + ' ' + r.durationHours + ' 小時'"
+                    (click)="open(r, 'delete')"
+                  >
+                    刪除
+                  </button>
+                </div>
+              }
+            }
+            @if (state?.message; as message) {
+              <div class="row problem">
+                <p class="error" role="alert">{{ message }}</p>
+                @if (state!.conflict) {
+                  <button type="button" class="btn" (click)="discardAndReload()">
+                    載入最新內容
+                  </button>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="card empty">這天還沒有紀錄。</p>
+    }
+  } @else if (!loadError()) {
+    <p>載入中…</p>
+  }
+</main>
