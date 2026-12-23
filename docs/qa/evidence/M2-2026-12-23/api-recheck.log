@@ -1,0 +1,6 @@
+{"method": "POST", "path": "/daily-records", "request": {"workId": "674020dd-11a9-4b3a-bb7e-f756844f4639", "date": "2026-12-24", "durationHours": 1, "content": "future"}, "status": 422, "response": {"code": "FUTURE_DATE_NOT_ALLOWED", "message": "工作紀錄不能填未來的日期", "details": {"today": "2026-12-23"}}}
+{"method": "POST", "path": "/daily-records", "request": {"workId": "674020dd-11a9-4b3a-bb7e-f756844f4639", "date": "2026-12-22", "durationHours": 0.25, "content": "precision"}, "status": 400, "response": {"code": "VALIDATION_ERROR", "message": "輸入資料格式不正確", "details": {"fields": {"durationHours": ["durationHours 必須是 0.1～24 的數字，最多小數 1 位"]}}}}
+{"method": "PATCH", "path": "/daily-records/fee13681-edaf-44df-93da-08972b580f96", "request": {"version": 3, "date": "2026-12-24"}, "status": 422, "response": {"code": "FUTURE_DATE_NOT_ALLOWED", "message": "工作紀錄不能填未來的日期", "details": {"today": "2026-12-23"}}}
+{"method": "PATCH", "path": "/daily-records/fee13681-edaf-44df-93da-08972b580f96", "request": {"version": 2, "content": "stale"}, "status": 409, "response": {"code": "VERSION_CONFLICT", "message": "這筆紀錄已被其他操作修改，請重新載入後再試", "details": {"currentVersion": 3}}}
+PASS: all rejected requests left the day snapshot unchanged
+PASS: both Work DTOs unchanged after record creation and editing

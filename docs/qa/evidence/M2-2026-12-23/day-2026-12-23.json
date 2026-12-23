@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-23",
+  "totalHours": 12,
+  "remainingHours": 12,
+  "items": [
+    {
+      "id": "55789a6b-69c0-44f9-8e83-031586dcf03d",
+      "workId": "eb87cd61-d68b-4dd6-970f-3d0036d6c5de",
+      "date": "2026-12-23",
+      "durationHours": 12,
+      "content": "工作B填滿當日",
+      "version": 1,
+      "createdAt": "2026-12-23T01:53:40.922Z",
+      "updatedAt": "2026-12-23T01:53:40.922Z",
+      "work": {
+        "id": "eb87cd61-d68b-4dd6-970f-3d0036d6c5de",
+        "title": "M2驗收工作B",
+        "status": "IN_PROGRESS",
+        "workTypeId": "467cf8cb-de4a-4a0f-950e-941e6319f267"
+      }
+    }
+  ],
+  "plannedWorks": []
+}

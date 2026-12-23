@@ -1,0 +1,38 @@
+[
+  {
+    "id": "674020dd-11a9-4b3a-bb7e-f756844f4639",
+    "workTypeId": "467cf8cb-de4a-4a0f-950e-941e6319f267",
+    "title": "M2驗收工作A",
+    "estimatedDurationDays": 5,
+    "startDate": null,
+    "status": "IN_PROGRESS",
+    "completedAt": null,
+    "outputModes": [
+      "ADD"
+    ],
+    "version": 1,
+    "plannedDateCount": 0,
+    "hasSchedule": false,
+    "firstPlannedDate": null,
+    "createdAt": "2026-12-23T01:53:26.045Z",
+    "updatedAt": "2026-12-23T01:53:26.045Z"
+  },
+  {
+    "id": "eb87cd61-d68b-4dd6-970f-3d0036d6c5de",
+    "workTypeId": "467cf8cb-de4a-4a0f-950e-941e6319f267",
+    "title": "M2驗收工作B",
+    "estimatedDurationDays": 5,
+    "startDate": null,
+    "status": "IN_PROGRESS",
+    "completedAt": null,
+    "outputModes": [
+      "ADD"
+    ],
+    "version": 1,
+    "plannedDateCount": 0,
+    "hasSchedule": false,
+    "firstPlannedDate": null,
+    "createdAt": "2026-12-23T01:53:26.057Z",
+    "updatedAt": "2026-12-23T01:53:26.057Z"
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-22",
+  "totalHours": 11,
+  "remainingHours": 13,
+  "items": [
+    {
+      "id": "fee13681-edaf-44df-93da-08972b580f96",
+      "workId": "674020dd-11a9-4b3a-bb7e-f756844f4639",
+      "date": "2026-12-22",
+      "durationHours": 11,
+      "content": "M2本機驗收：未排程日填寫",
+      "version": 3,
+      "createdAt": "2026-12-23T01:53:37.191Z",
+      "updatedAt": "2026-12-23T01:54:05.710Z",
+      "work": {
+        "id": "674020dd-11a9-4b3a-bb7e-f756844f4639",
+        "title": "M2驗收工作A",
+        "status": "IN_PROGRESS",
+        "workTypeId": "467cf8cb-de4a-4a0f-950e-941e6319f267"
+      }
+    }
+  ],
+  "plannedWorks": []
+}

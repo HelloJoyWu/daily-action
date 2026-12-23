@@ -1,0 +1,16 @@
+
+> worklog-frontend@0.0.0 build
+> ng build
+
+❯ Building...
+✔ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main-5YBIAKER.js    | main          | 362.73 kB |                92.37 kB
+styles-WQDJHTQR.css | styles        |   3.02 kB |               961 bytes
+
+                    | Initial total | 365.75 kB |                93.33 kB
+
+Application bundle generation complete. [3.259 seconds] - 2026-12-23T01:52:47.078Z
+
+Output location: /Users/hitrustmc/Desktop/project/9a/daily-action/frontend/dist/frontend
+

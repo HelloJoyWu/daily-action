@@ -1,0 +1,46 @@
+
+> worklog-frontend@0.0.0 test
+> ng test --watch=false
+
+❯ Building...
+✔ Building...
+Initial chunk files                             | Names                                        |  Raw size
+chunk-XIEX36BS.js                               | -                                            | 259.05 kB | 
+chunk-NJRXG7Y5.js                               | -                                            |  30.29 kB | 
+spec-app-pages-daily-daily-page.js              | spec-app-pages-daily-daily-page              |  12.11 kB | 
+chunk-R7SEC3FW.js                               | -                                            |   9.40 kB | 
+spec-app-pages-work-detail-work-detail-page.js  | spec-app-pages-work-detail-work-detail-page  |   9.01 kB | 
+spec-app-pages-work-form-work-form-page.js      | spec-app-pages-work-form-work-form-page      |   8.55 kB | 
+spec-app-pages-schedule-manual-schedule-page.js | spec-app-pages-schedule-manual-schedule-page |   8.05 kB | 
+spec-app-app.js                                 | spec-app-app                                 |   7.70 kB | 
+spec-app-pages-works-works-page.js              | spec-app-pages-works-works-page              |   7.26 kB | 
+spec-app-pages-work-types-work-types-page.js    | spec-app-pages-work-types-work-types-page    |   7.26 kB | 
+spec-app-pages-schedule-auto-schedule-page.js   | spec-app-pages-schedule-auto-schedule-page   |   7.06 kB | 
+chunk-7A3ALEF4.js                               | -                                            |   4.85 kB | 
+chunk-RSTWSNOR.js                               | -                                            |   4.75 kB | 
+styles.css                                      | styles                                       |   3.82 kB | 
+chunk-FUBWXYNJ.js                               | -                                            |   2.88 kB | 
+spec-app-core-taiwan-date.js                    | spec-app-core-taiwan-date                    |   2.55 kB | 
+chunk-NVAQTPCN.js                               | -                                            |   2.40 kB | 
+spec-app-pages-status-status-page.js            | spec-app-pages-status-status-page            |   2.33 kB | 
+spec-app-pages-daily-record-value.js            | spec-app-pages-daily-record-value            |   2.32 kB | 
+spec-app-pages-work-form-work-form.js           | spec-app-pages-work-form-work-form           |   2.06 kB | 
+chunk-DDOJRL2R.js                               | -                                            |   1.74 kB | 
+chunk-F2XSMB7E.js                               | -                                            |   1.73 kB | 
+chunk-CWEKIXOS.js                               | -                                            |   1.60 kB | 
+init-testbed.js                                 | init-testbed                                 |   1.21 kB | 
+vitest-mock-patch.js                            | vitest-mock-patch                            | 974 bytes | 
+
+                                                | Initial total                                | 400.96 kB
+
+Application bundle generation complete. [1.718 seconds] - 2026-12-23T01:52:38.013Z
+
+
+ RUN  v4.1.12 /Users/hitrustmc/Desktop/project/9a/daily-action/frontend
+
+
+ Test Files  12 passed (12)
+      Tests  134 passed (134)
+   Start at  09:52:38
+   Duration  4.68s (transform 1.47s, setup 11.56s, import 3.24s, tests 9.52s, environment 9.00s)
+
