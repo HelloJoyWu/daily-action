@@ -10,3 +10,8 @@ Thumbs.db
 !.vscode/extensions.json
 # 官方假日 CSV 由使用者自行下載，不進版控（見 data/holidays/README.md）
 data/holidays/*.csv
+
+# 部署主機上的密碼與備份
+deploy/.env
+deploy/users/
+deploy/backups/

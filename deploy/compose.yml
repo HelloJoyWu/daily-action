@@ -1,0 +1,42 @@
+# 所有人共用的部分：資料庫、每日備份。每個人的系統見 app.yml。
+# 沒有任何 ports：主機不對外開放連接埠，只能經由每個人的 Tailscale 進來。
+name: worklog
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?請先執行 ./worklog init}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+00:00
+      - --innodb-buffer-pool-size=128M
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  backup:
+    image: mariadb:10.11
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MYSQL_PWD: ${DB_ROOT_PASSWORD}
+      TZ: Asia/Taipei
+    entrypoint: ["bash", "/backup.sh", "loop"]
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+
+networks:
+  default:
+    name: worklog
+
+volumes:
+  db:

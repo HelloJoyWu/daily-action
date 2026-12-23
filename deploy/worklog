@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# 日有作為主機管理指令。說明見 deploy/README.md。
+set -euo pipefail
+cd "$(dirname "$0")"
+
+die() { echo "錯誤：$*" >&2; exit 1; }
+shared() { docker compose --env-file .env -f compose.yml "$@"; }
+app() {
+  local n=$1 profile=(); shift
+  if grep -q '^TS_AUTHKEY=.' .env; then profile=(--profile tailscale); fi
+  docker compose -p "worklog-$n" --env-file .env --env-file "users/$n.env" -f app.yml ${profile[@]+"${profile[@]}"} "$@"
+}
+sql() { shared exec -T db sh -c 'MYSQL_PWD=$MARIADB_ROOT_PASSWORD exec mariadb -uroot "$@"' sh "$@"; }
+secret() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
+users() { local f; for f in users/*.env; do [ -e "$f" ] && basename "$f" .env; done; return 0; }
+need_init() { [ -f .env ] || die "請先執行 ./worklog init"; }
+need_user() { need_init; [[ ${1:-} =~ ^[a-z][a-z0-9]{0,19}$ && -f users/$1.env ]] || die "找不到使用者：${1:-（未指定）}"; }
+build() { docker build -f Dockerfile -t worklog-app ..; }
+start_shared() { shared up -d --wait db backup; }
+start_app() {
+  app "$1" up -d --wait app
+  if ! grep -q '^TS_AUTHKEY=.' .env; then echo "尚未設定 TS_AUTHKEY，外面還連不到 $1。"; return; fi
+  app "$1" up -d --wait || die "$1 的 Tailscale 沒有連上。請確認 deploy/.env 的 TS_AUTHKEY 還有效，再執行 ./worklog init"
+}
+
+cmd_init() {
+  umask 077
+  mkdir -p users backups
+  if [ ! -f .env ]; then
+    printf 'DB_ROOT_PASSWORD=%s\n# Tailscale 的 auth key；填好後再執行一次 ./worklog init\nTS_AUTHKEY=\n' "$(secret)" >.env
+  fi
+  build
+  start_shared
+  local n; for n in $(users); do start_app "$n"; done
+  echo "完成。新增使用者：./worklog add <名稱>"
+}
+
+cmd_add() {
+  need_init
+  local n=${1:-} db pw
+  [[ $n =~ ^[a-z][a-z0-9]{0,19}$ ]] || die "名稱只能用小寫英文與數字，以英文開頭，最多 20 個字"
+  [ ! -e "users/$n.env" ] || die "$n 已經存在"
+  db=worklog_$n
+  [ -z "$(sql -N -e "SHOW DATABASES LIKE 'worklog\_$n'")" ] || die "資料庫 $db 已經存在，為避免覆蓋資料已停止"
+  pw=$(secret)
+  # 每個人只有自己資料庫的權限。GRANT 的資料庫名稱中，底線要跳脫才不是萬用字元
+  sql <<SQL
+CREATE DATABASE \`$db\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE OR REPLACE USER '$db'@'%' IDENTIFIED BY '$pw';
+GRANT ALL PRIVILEGES ON \`worklog\\_$n\`.* TO '$db'@'%';
+SQL
+  (umask 077; printf 'WORKLOG_USER=%s\nDB_NAME=%s\nDB_PASSWORD=%s\n' "$n" "$db" "$pw" >"users/$n.env")
+  app "$n" up -d --wait app
+  import_holidays "$n"
+  cmd_backup "$n"
+  start_app "$n"
+  echo "$n 已建立。連上 Tailscale 後，在後台把機器 worklog-$n 分享給這個人。"
+}
+
+import_holidays() {
+  local n=$1 f args=()
+  for f in ../data/holidays/*.csv; do [ -e "$f" ] && args+=(--file "/holidays/$(basename "$f")"); done
+  if [ ${#args[@]} -eq 0 ]; then echo "data/holidays 沒有 CSV，$n 還不能自動排程。"; return; fi
+  app "$n" exec -T app node dist/scripts/import-holidays.js "${args[@]}" --source-url https://data.gov.tw/dataset/14718
+}
+
+cmd_holidays() { need_init; local n; for n in $(users); do echo "== $n"; import_holidays "$n"; done; }
+
+state() {
+  local c; c=$(app "$1" ps -aq "$2" 2>/dev/null || true)
+  if [ -n "$c" ]; then docker inspect -f '{{.State.Status}}/{{.State.Health.Status}}' "$c"; else echo 未啟動; fi
+}
+
+cmd_list() {
+  need_init
+  local n last
+  for n in $(users); do
+    last=$(ls -1t "backups/worklog_$n"/*.sql.gz 2>/dev/null | head -1 || true)
+    if [ -z "$(find "backups/worklog_$n" -name '*.sql.gz' -mmin -1560 2>/dev/null)" ]; then last="$(basename "${last:-沒有}")（超過 26 小時沒有備份！）"; fi
+    echo "$n　系統：$(state "$n" app)　連線：$(state "$n" tailscale)　最近備份：$(basename "${last:-沒有}")"
+  done
+}
+
+cmd_backup() { need_init; local n; for n in ${1:-$(users)}; do need_user "$n"; shared exec -T backup bash /backup.sh db "worklog_$n"; done; }
+
+cmd_update() {
+  need_init
+  cmd_backup
+  build
+  start_shared
+  local n; for n in $(users); do start_app "$n"; done
+  cmd_list
+}
+
+cmd_restore() {
+  local n=${1:-} file=${2:-} db=worklog_${1:-}
+  need_user "$n"
+  [ -f "$file" ] || die "找不到備份檔：${file:-（未指定）}"
+  # 先另存一份再檢查與使用：還原前的備份會清掉最舊的檔案，可能正好是這一份
+  local copy; copy=$(mktemp)
+  trap "rm -f '$copy'" EXIT
+  if [[ $file == *.gz ]]; then gzip -dc "$file" >"$copy" || die "備份檔損壞，沒有還原"; else cat "$file" >"$copy"; fi
+  tail -1 "$copy" | grep -q '^-- Dump completed' || die "備份檔不完整，沒有還原"
+  if grep -qE '^(USE|CREATE DATABASE) ' "$copy"; then die "備份檔指定了資料庫名稱，請用單一資料庫的備份（不要加 --databases）"; fi
+  echo "會用 $file 取代 $n 目前的全部資料（取代前會先備份一次）。"
+  read -r -p "確定的話請輸入 $n：" answer
+  [ "$answer" = "$n" ] || die "已取消，資料沒有變動"
+  cmd_backup "$n"
+  app "$n" stop app
+  sql -e "DROP DATABASE \`$db\`; CREATE DATABASE \`$db\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+  sql "$db" <"$copy"
+  start_app "$n"
+  echo "已還原 $n。"
+}
+
+case ${1:-} in
+  init | list | update | holidays) "cmd_$1" ;;
+  add | backup) c=$1; shift; "cmd_$c" "${1:-}" ;;
+  restore) shift; cmd_restore "${1:-}" "${2:-}" ;;
+  *)
+    cat <<'HELP'
+用法：./worklog <指令>
+  init                     第一次安裝；填好 TS_AUTHKEY 後再執行一次
+  add <名稱>               新增一個人（獨立的系統與資料庫）
+  list                     看每個人的狀態與最近備份
+  backup [名稱]            立即備份
+  restore <名稱> <備份檔>  用備份取代目前的資料
+  holidays                 替所有人匯入 data/holidays 的假日 CSV
+  update                   備份、重新建置並更新所有人
+HELP
+    ;;
+esac

@@ -17,9 +17,12 @@ import {
   IsString,
   ValidateNested,
 } from 'class-validator';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import request from 'supertest';
 import { QueryFailedError } from 'typeorm';
-import { API_PREFIX, configureApp } from './app-setup';
+import { API_PREFIX, configureApp, serveFrontend } from './app-setup';
 import { HolidayDataIncompleteError } from './common/app-error';
 
 class ItemDto {
@@ -196,5 +199,59 @@ describe('HTTP 共用設定', () => {
       code: 'INTERNAL_ERROR',
       message: '系統發生未預期的錯誤',
     });
+  });
+});
+
+describe('正式版提供前端畫面', () => {
+  let app: NestExpressApplication;
+  let dir: string;
+  const get = (path: string) => request(app.getHttpServer()).get(path);
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'worklog-'));
+    writeFileSync(join(dir, 'index.html'), '<title>首頁</title>');
+    writeFileSync(join(dir, 'main-5YBIAKER.js'), 'js');
+    const module = await Test.createTestingModule({
+      controllers: [SampleController],
+    }).compile();
+    app = module.createNestApplication<NestExpressApplication>();
+    configureApp(app);
+    serveFrontend(app, dir);
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+    rmSync(dir, { recursive: true });
+  });
+
+  it.each(['/', '/daily', '/works/abc?date=2026-12-23', '/apix'])(
+    '%s 回傳首頁，且每次都確認新版本',
+    async (path) => {
+      const res = await get(path).expect(200);
+      expect(res.text).toContain('首頁');
+      expect(res.headers['cache-control']).toBe('no-cache');
+    },
+  );
+
+  it('檔名含雜湊的檔案長期快取', async () => {
+    const res = await get('/main-5YBIAKER.js').expect(200);
+    expect(res.headers['cache-control']).toContain('immutable');
+  });
+
+  it.each(['/api', `/${API_PREFIX}/no-such`, '/no-such.js', '/..%2fsecret.js'])(
+    '%s 不會誤回首頁',
+    async (path) => {
+      const res = await get(path).expect(404);
+      expect(res.body).toHaveProperty('code', 'NOT_FOUND');
+    },
+  );
+
+  it('API 照常運作；非 GET 的未知網址回 404', async () => {
+    await request(app.getHttpServer())
+      .post(`/${API_PREFIX}/sample`)
+      .send({ days: 1 })
+      .expect(200, { count: 0 });
+    await request(app.getHttpServer()).post('/daily').expect(404);
   });
 });

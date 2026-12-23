@@ -13,6 +13,7 @@
 日有作為/
 ├─ backend/              NestJS API、資料模型、migration、假日資料匯入
 ├─ frontend/             Angular 前端
+├─ deploy/               部署到雲端主機（多人各用各的）
 ├─ docker/               MariaDB 初始化腳本
 ├─ data/holidays/        放官方假日 CSV（不進 Git）
 ├─ docs/                 規格、資料模型草案、各階段交付報告
@@ -104,6 +105,10 @@ mariadb-dump -h 127.0.0.1 -uworklog -pworklog --single-transaction worklog > ../
 
 確認備份檔不是空的，再回到 `backend` 執行 `npm run migration:run`。
 
+### 給不同網路的朋友使用
+
+部署到雲端主機的步驟見 [deploy/README.md](deploy/README.md)。使用免費主機與 Tailscale，每個人有獨立的資料，只有受邀的人連得到。
+
 ## 三、常用指令
 
 | 位置 | 指令 | 用途 |
@@ -119,7 +124,7 @@ mariadb-dump -h 127.0.0.1 -uworklog -pworklog --single-transaction worklog > ../
 
 ## 四、注意事項
 
-- **V1.1 沒有登入機制**，後端預設只綁定 `127.0.0.1`。請勿改成 `0.0.0.0` 或部署到公開網路（REQ-008 多使用者尚未實作）。
+- **V1.1 沒有登入機制**，後端預設只綁定 `127.0.0.1`。請勿改成 `0.0.0.0` 或直接部署到公開網路（REQ-008 多使用者尚未實作）；要給別人用請依 [deploy/README.md](deploy/README.md)，不要省略驗證身分的步驟。
 - 資料庫結構只能透過 migration 變更（`synchronize` 已關閉）。
 - 業務日期一律為 `YYYY-MM-DD`，「今天」以 **Asia/Taipei** 計算，與電腦所在時區無關。
 - Git 一律以 LF 換行存放（見 `.gitattributes`），macOS 與 Windows 共用不會產生整份檔案的 diff。
