@@ -1,0 +1,4 @@
+PASS: calendar move keeps original day 9.5 hours / 4 records; target day has schedule only.
+PASS: unlink preserves content and total; all 4 records workId/work are null.
+PASS: CSV has 4 data rows totaling 9.5 hours; work label and empty type match contract.
+PASS: observed viewport innerWidth=499, document clientWidth=484, scrollWidth=484; no document horizontal overflow.

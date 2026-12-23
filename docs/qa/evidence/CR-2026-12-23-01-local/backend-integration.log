@@ -1,0 +1,10 @@
+
+> worklog-backend@0.0.1 test:int
+> jest --config ./test/jest-int.json --runInBand
+
+
+Test Suites: 9 passed, 9 total
+Tests:       295 passed, 295 total
+Snapshots:   0 total
+Time:        17.211 s
+Ran all test suites.

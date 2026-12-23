@@ -1,0 +1,8 @@
+
+> worklog-backend@0.0.1 migration:run
+> typeorm-ts-node-commonjs migration:run -d src/data-source.ts
+
+query: SELECT version()
+query: SELECT * FROM `INFORMATION_SCHEMA`.`COLUMNS` WHERE `TABLE_SCHEMA` = 'worklog_test' AND `TABLE_NAME` = 'migrations'
+query: SELECT * FROM `worklog_test`.`migrations` `migrations` ORDER BY `id` DESC
+No migrations are pending

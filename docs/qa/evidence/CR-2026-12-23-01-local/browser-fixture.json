@@ -1,0 +1,122 @@
+[
+  {
+    "method": "POST",
+    "path": "/work-types",
+    "request": {
+      "name": "CR驗收",
+      "color": "#267357"
+    },
+    "response": {
+      "id": "1136c0cf-ce5f-4e65-a9a6-ec1b0c6e7e15",
+      "name": "CR驗收",
+      "color": "#267357",
+      "createdAt": "2026-12-23T09:30:47.130Z",
+      "updatedAt": "2026-12-23T09:30:47.130Z"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/works",
+    "request": {
+      "workTypeId": "1136c0cf-ce5f-4e65-a9a6-ec1b0c6e7e15",
+      "title": "CR驗收改期工作",
+      "estimatedDurationDays": 1,
+      "outputModes": [
+        "ADD"
+      ]
+    },
+    "response": {
+      "id": "57292f22-7c57-4dd1-9ecf-c3e66aee000f",
+      "workTypeId": "1136c0cf-ce5f-4e65-a9a6-ec1b0c6e7e15",
+      "title": "CR驗收改期工作",
+      "estimatedDurationDays": 1,
+      "startDate": null,
+      "status": "IN_PROGRESS",
+      "completedAt": null,
+      "outputModes": [
+        "ADD"
+      ],
+      "version": 1,
+      "plannedDateCount": 0,
+      "hasSchedule": false,
+      "firstPlannedDate": null,
+      "createdAt": "2026-12-23T09:30:47.148Z",
+      "updatedAt": "2026-12-23T09:30:47.148Z"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/daily-records?date=2026-12-23",
+    "request": null,
+    "response": {
+      "date": "2026-12-23",
+      "totalHours": 9.5,
+      "remainingHours": 14.5,
+      "items": [
+        {
+          "id": "1542070c-47b6-4130-b32e-6260de95e94b",
+          "workId": null,
+          "date": "2026-12-23",
+          "durationHours": 1.5,
+          "content": "CR 本機複測：不選工作即可記錄",
+          "version": 1,
+          "createdAt": "2026-12-23T09:30:06.565Z",
+          "updatedAt": "2026-12-23T09:30:06.565Z",
+          "work": null
+        },
+        {
+          "id": "845a71ed-1953-4396-852d-cf2947afeec2",
+          "workId": null,
+          "date": "2026-12-23",
+          "durationHours": 2,
+          "content": "CR 複測第二筆",
+          "version": 1,
+          "createdAt": "2026-12-23T09:30:14.939Z",
+          "updatedAt": "2026-12-23T09:30:14.939Z",
+          "work": null
+        },
+        {
+          "id": "66852a86-fd02-4ed0-88eb-672ad6215595",
+          "workId": null,
+          "date": "2026-12-23",
+          "durationHours": 1,
+          "content": "CR 複測第三筆",
+          "version": 1,
+          "createdAt": "2026-12-23T09:30:18.084Z",
+          "updatedAt": "2026-12-23T09:30:18.084Z",
+          "work": null
+        },
+        {
+          "id": "1b38cc39-8866-4ef7-8e66-f88de0bda32e",
+          "workId": null,
+          "date": "2026-12-23",
+          "durationHours": 5,
+          "content": "CR 複測第四筆",
+          "version": 1,
+          "createdAt": "2026-12-23T09:30:22.103Z",
+          "updatedAt": "2026-12-23T09:30:22.103Z",
+          "work": null
+        }
+      ],
+      "plannedWorks": []
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "/daily-records/1542070c-47b6-4130-b32e-6260de95e94b",
+    "request": {
+      "version": 1,
+      "workId": "57292f22-7c57-4dd1-9ecf-c3e66aee000f"
+    },
+    "response": {
+      "id": "1542070c-47b6-4130-b32e-6260de95e94b",
+      "workId": "57292f22-7c57-4dd1-9ecf-c3e66aee000f",
+      "date": "2026-12-23",
+      "durationHours": 1.5,
+      "content": "CR 本機複測：不選工作即可記錄",
+      "version": 2,
+      "createdAt": "2026-12-23T09:30:06.565Z",
+      "updatedAt": "2026-12-23T09:30:47.189Z"
+    }
+  }
+]

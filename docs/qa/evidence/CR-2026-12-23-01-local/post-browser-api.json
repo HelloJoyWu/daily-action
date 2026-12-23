@@ -1,0 +1,89 @@
+{
+  "day": {
+    "date": "2026-12-23",
+    "totalHours": 9.5,
+    "remainingHours": 14.5,
+    "items": [
+      {
+        "id": "1542070c-47b6-4130-b32e-6260de95e94b",
+        "workId": null,
+        "date": "2026-12-23",
+        "durationHours": 1.5,
+        "content": "CR 本機複測：不選工作即可記錄",
+        "version": 3,
+        "createdAt": "2026-12-23T09:30:06.565Z",
+        "updatedAt": "2026-12-23T09:31:39.330Z",
+        "work": null
+      },
+      {
+        "id": "845a71ed-1953-4396-852d-cf2947afeec2",
+        "workId": null,
+        "date": "2026-12-23",
+        "durationHours": 2,
+        "content": "CR 複測第二筆",
+        "version": 1,
+        "createdAt": "2026-12-23T09:30:14.939Z",
+        "updatedAt": "2026-12-23T09:30:14.939Z",
+        "work": null
+      },
+      {
+        "id": "66852a86-fd02-4ed0-88eb-672ad6215595",
+        "workId": null,
+        "date": "2026-12-23",
+        "durationHours": 1,
+        "content": "CR 複測第三筆",
+        "version": 1,
+        "createdAt": "2026-12-23T09:30:18.084Z",
+        "updatedAt": "2026-12-23T09:30:18.084Z",
+        "work": null
+      },
+      {
+        "id": "1b38cc39-8866-4ef7-8e66-f88de0bda32e",
+        "workId": null,
+        "date": "2026-12-23",
+        "durationHours": 5,
+        "content": "CR 複測第四筆",
+        "version": 1,
+        "createdAt": "2026-12-23T09:30:22.103Z",
+        "updatedAt": "2026-12-23T09:30:22.103Z",
+        "work": null
+      }
+    ],
+    "plannedWorks": []
+  },
+  "calendar": {
+    "month": "2026-12",
+    "totalHours": 9.5,
+    "unlinkedHours": 9.5,
+    "works": [
+      {
+        "id": "57292f22-7c57-4dd1-9ecf-c3e66aee000f",
+        "title": "CR驗收改期工作",
+        "status": "IN_PROGRESS",
+        "workTypeId": "1136c0cf-ce5f-4e65-a9a6-ec1b0c6e7e15",
+        "version": 3
+      }
+    ],
+    "days": [
+      {
+        "date": "2026-12-23",
+        "plannedWorkIds": [],
+        "totalHours": 9.5,
+        "recordCount": 4,
+        "unlinkedHours": 9.5,
+        "recordedWorks": []
+      },
+      {
+        "date": "2026-12-24",
+        "plannedWorkIds": [
+          "57292f22-7c57-4dd1-9ecf-c3e66aee000f"
+        ],
+        "totalHours": 0,
+        "recordCount": 0,
+        "unlinkedHours": 0,
+        "recordedWorks": []
+      }
+    ],
+    "typeHours": []
+  }
+}

@@ -1,0 +1,63 @@
+Browser tab: 7, Title: "每日紀錄｜日有作為", URL: "http://127.0.0.1:3104/daily".
+1 AXWebArea 每日紀錄｜日有作為, URL: 127.0.0.1:3104/daily
+	2 container
+		3 text 日有作為
+		4 container 主選單
+			5 link Description: 月曆, Value: 127.0.0.1:3104/calendar
+			6 link Description: 工作, Value: 127.0.0.1:3104/works
+			7 link Description: 每日紀錄, Value: 127.0.0.1:3104/daily
+			8 link Description: 工作類型, Value: 127.0.0.1:3104/work-types
+			9 link Description: 系統狀態, Value: 127.0.0.1:3104/status
+		10 text 今天 
+		11 text 2026-12-23
+		12 text  週三
+		13 heading 每日紀錄, Value: 1
+			14 text 每日紀錄
+		15 button 前一天
+		16 date field (settable) Description: 日期, Value: 2026-12-23
+			17 container
+				18 stepper
+				19 stepper
+				20 stepper
+			21 pop up button 顯示日期選擇器 顯示日期選擇器
+		22 text 週三
+		23 button (disabled) 後一天
+		24 container 當日時數
+			25 text 已填 
+			26 text 9.5
+			27 text  小時 還能填 14.5 小時
+		28 container 新增 2026-12-23 的紀錄
+			29 heading 新增 2026-12-23 的紀錄, Value: 2, ID: new-title
+				30 text 新增 2026-12-23 的紀錄
+			31 container
+				32 text 關聯工作（選填）
+				33 pop up button (collapsed, settable) 關聯工作（選填）, Value: 不關聯工作, ID: new-workId, Secondary Actions: Expand
+					34 menu
+						35 (selected) 不關聯工作
+						36 container 其他進行中的工作
+							37 CR驗收改期工作
+				38 text 時數
+				39 text field (settable) 時數, ID: new-hours
+				40 text 小時 做了什麼
+				41 text entry area (settable) 做了什麼, ID: new-content
+				42 button 新增紀錄
+		61 text 已儲存修改。
+		43 content list 當日紀錄
+			62 container
+				63 text 未關聯工作 1.5 小時 CR 本機複測：不選工作即可記錄
+				64 button Description: 修改 未關聯工作 1.5 小時, ID: open-1542070c-47b6-4130-b32e-6260de95e94b
+				65 button 刪除 未關聯工作 1.5 小時
+			49 container
+				50 text 未關聯工作 2 小時 CR 複測第二筆
+				51 button Description: 修改 未關聯工作 2 小時, ID: open-845a71ed-1953-4396-852d-cf2947afeec2
+				52 button 刪除 未關聯工作 2 小時
+			53 container
+				54 text 未關聯工作 1 小時 CR 複測第三筆
+				55 button Description: 修改 未關聯工作 1 小時, ID: open-66852a86-fd02-4ed0-88eb-672ad6215595
+				56 button 刪除 未關聯工作 1 小時
+			57 container
+				58 text 未關聯工作 5 小時 CR 複測第四筆
+				59 button Description: 修改 未關聯工作 5 小時, ID: open-1b38cc39-8866-4ef7-8e66-f88de0bda32e
+				60 button 刪除 未關聯工作 5 小時
+
+The focused UI element is 64 button Description: 修改 未關聯工作 1.5 小時, ID: open-1542070c-47b6-4130-b32e-6260de95e94b

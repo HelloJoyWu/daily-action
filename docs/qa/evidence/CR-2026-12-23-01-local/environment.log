@@ -1,0 +1,6 @@
+commit: 4777cd9c5915c4c32e9b75b37d62a9e8c864972a
+node: v24.19.0
+ProductName:		macOS
+ProductVersion:		26.5.1
+BuildVersion:		25F80
+UI: IAB, http://127.0.0.1:3104, DB_NAME=worklog_test
