@@ -2,14 +2,20 @@
   <div class="between">
     <h1>每日紀錄</h1>
     <div class="row">
-      <button type="button" class="btn nav" aria-label="前一天" (click)="goTo(previous())">
+      <button
+        type="button"
+        class="btn nav"
+        aria-label="前一天"
+        [disabled]="isFirstDate()"
+        (click)="goTo(previous())"
+      >
         <svg aria-hidden="true" viewBox="0 0 18 18"><path d="M11 4 6 9l5 5" /></svg>
       </button>
       <input
         class="field"
         type="date"
         aria-label="日期"
-        min="1000-01-01"
+        [min]="minDate"
         [max]="today()"
         [value]="date()"
         (change)="pickDate($event)"

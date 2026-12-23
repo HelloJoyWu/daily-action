@@ -38,6 +38,7 @@ export function yearOf(date: string): number {
 }
 
 /** 後端接受的日期範圍為 1000-01-01～9999-12-31 */
+export const MIN_DATE = '1000-01-01';
 export const MIN_MONTH = '1000-01';
 export const MAX_MONTH = '9999-12';
 

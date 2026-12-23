@@ -31,7 +31,7 @@ import {
   WorkSummary,
   WorkType,
 } from '../../core/api.service';
-import { addDays, isValidDate, weekdayLabel } from '../../core/taiwan-date';
+import { MIN_DATE, addDays, isValidDate, weekdayLabel } from '../../core/taiwan-date';
 import { Today } from '../../core/today';
 import { RecordForm, WorkGroup } from './record-form';
 import { RecordErrors, RecordValue, fromRecord } from './record-value';
@@ -101,6 +101,8 @@ export class DailyPage implements OnInit {
 
   protected readonly weekday = computed(() => weekdayLabel(this.date()));
   protected readonly isToday = computed(() => this.date() >= this.today());
+  protected readonly minDate = MIN_DATE;
+  protected readonly isFirstDate = computed(() => this.date() <= MIN_DATE);
   protected readonly previous = computed(() => addDays(this.date(), -1));
   protected readonly next = computed(() => addDays(this.date(), 1));
   protected readonly typeById = computed(() => new Map(this.types().map((t) => [t.id, t])));
@@ -164,6 +166,7 @@ export class DailyPage implements OnInit {
   }
 
   protected goTo(date: string): void {
+    if (!isValidDate(date) || date > this.today()) return;
     this.notice.set('');
     // 頁面從昨天開到今天時，「今天」的網址沒有變，不會觸發重新載入
     if (date === this.today() && !this.route.snapshot.queryParamMap.has('date')) {

@@ -77,6 +77,25 @@ describe('DailyPage', () => {
     expect(req.params.get('date')).toBe(TODAY);
   });
 
+  it('最早日期：不能再往前，後一天仍可用', async () => {
+    const early = await open(dayView('1000-01-02'), '/daily?date=1000-01-02');
+    expect(early.params.get('date')).toBe('1000-01-02');
+    expect(d.button('前一天').disabled).toBe(false);
+    await d.click('前一天');
+    const first = await replyDay(dayView('1000-01-01'));
+    expect(first.params.get('date')).toBe('1000-01-01');
+    expect(d.button('前一天').disabled).toBe(true);
+
+    await d.click('前一天');
+    expect(d.url).toBe('/daily?date=1000-01-01');
+    expect(field('input[aria-label=日期]').value).toBe('1000-01-01');
+    expect(d.text).toContain('新增 1000-01-01 的紀錄');
+
+    await d.click('後一天');
+    await replyDay(dayView('1000-01-02'));
+    expect(d.url).toBe('/daily?date=1000-01-02');
+  });
+
   it('直接挑日期；未來或清空不採用', async () => {
     await open();
     for (const value of ['2026-12-24', '']) {
