@@ -109,6 +109,16 @@ describe('Migration', () => {
   });
 });
 
+it('每條連線都使用 UTC，與資料庫主機的時區無關', async () => {
+  const rows = await Promise.all(
+    [1, 2, 3].map(() =>
+      q('SELECT @@session.time_zone AS tz, CONNECTION_ID() AS id, SLEEP(0.1)'),
+    ),
+  );
+  expect(rows.map(([r]) => r.tz)).toEqual(['+00:00', '+00:00', '+00:00']);
+  expect(new Set(rows.map(([r]) => r.id)).size).toBe(3);
+});
+
 describe('WorkType 約束', () => {
   it('名稱不分大小寫唯一（ECN / ecn）', async () => {
     await insertWorkType('ECN');

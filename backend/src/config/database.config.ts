@@ -1,5 +1,20 @@
+import { createPool, type PoolOptions } from 'mysql2';
 import { join } from 'node:path';
 import { DataSourceOptions } from 'typeorm';
+
+/**
+ * 每條新連線都先改用 UTC：CURRENT_TIMESTAMP 依連線時區產生，
+ * 資料庫主機若使用當地時區，建立與修改時間會差 8 小時。
+ */
+const utcDriver = {
+  createPool(options: PoolOptions) {
+    const pool = createPool(options);
+    pool.on('connection', (connection) => {
+      connection.query("SET time_zone = '+00:00'");
+    });
+    return pool;
+  },
+};
 
 /**
  * 依環境變數產生 TypeORM 連線設定。
@@ -10,6 +25,8 @@ export function buildDataSourceOptions(
 ): DataSourceOptions {
   return {
     type: 'mariadb',
+    connectorPackage: 'mysql2',
+    driver: utcDriver,
     host: env.DB_HOST ?? '127.0.0.1',
     port: Number(env.DB_PORT ?? 3306),
     username: env.DB_USER ?? 'worklog',

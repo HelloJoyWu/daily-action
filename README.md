@@ -19,7 +19,7 @@
 └─ docker-compose.yml    開發用 MariaDB
 ```
 
-目前進度：**M3（整合月曆）已完成，待本機驗收**，驗收狀態見 [docs/qa/M3-驗收案例.md](docs/qa/M3-驗收案例.md)，契約見 [docs/spec/M3-月曆契約草案.md](docs/spec/M3-月曆契約草案.md)。**M2（每日工作紀錄）已完成並通過本機驗收**（範圍見 [docs/qa/M2-本機驗收-2026-12-23.md](docs/qa/M2-本機驗收-2026-12-23.md)），契約見 [docs/spec/M2-API與交易契約草案.md](docs/spec/M2-API與交易契約草案.md)，驗收狀態見 [docs/qa/M2-驗收案例.md](docs/qa/M2-驗收案例.md)。**M1 已完成並通過本機驗收**（範圍見 [docs/qa/M1-本機驗收-2026-12-22.md](docs/qa/M1-本機驗收-2026-12-22.md)）。契約見 [docs/spec/M1-API與交易契約草案.md](docs/spec/M1-API與交易契約草案.md)，驗收狀態見 [docs/qa/M1-契約審查與驗收案例.md](docs/qa/M1-契約審查與驗收案例.md)。M0 詳見 [docs/M0-交付報告.md](docs/M0-交付報告.md)。
+目前進度：**M3（整合月曆）已完成並通過主要功能的本機驗收**（範圍見 [docs/qa/M3-本機驗收-2026-12-23.md](docs/qa/M3-本機驗收-2026-12-23.md)），驗收狀態見 [docs/qa/M3-驗收案例.md](docs/qa/M3-驗收案例.md)，契約見 [docs/spec/M3-月曆契約草案.md](docs/spec/M3-月曆契約草案.md)。**M2（每日工作紀錄）已完成並通過本機驗收**（範圍見 [docs/qa/M2-本機驗收-2026-12-23.md](docs/qa/M2-本機驗收-2026-12-23.md)），契約見 [docs/spec/M2-API與交易契約草案.md](docs/spec/M2-API與交易契約草案.md)，驗收狀態見 [docs/qa/M2-驗收案例.md](docs/qa/M2-驗收案例.md)。**M1 已完成並通過本機驗收**（範圍見 [docs/qa/M1-本機驗收-2026-12-22.md](docs/qa/M1-本機驗收-2026-12-22.md)）。契約見 [docs/spec/M1-API與交易契約草案.md](docs/spec/M1-API與交易契約草案.md)，驗收狀態見 [docs/qa/M1-契約審查與驗收案例.md](docs/qa/M1-契約審查與驗收案例.md)。M0 詳見 [docs/M0-交付報告.md](docs/M0-交付報告.md)。
 
 ---
 
@@ -80,6 +80,29 @@ npm start                   # http://localhost:4200
 ### 4. 匯入官方假日資料
 
 沒有匯入的年度不能自動排程（DEC-04b），只能手動指定日期。步驟見 [data/holidays/README.md](data/holidays/README.md)。
+
+### 更新到新版本
+
+更新程式後，資料庫也要跟著升級。先停止後端，在 `backend` 執行：
+
+```bash
+npm ci
+npm run migration:show      # [ ] 是還沒執行的項目
+```
+
+有待執行的項目時，先備份再升級。使用 Docker 時，在專案根目錄執行（備份檔會放在專案的上一層資料夾）：
+
+```bash
+docker compose exec -T mariadb mariadb-dump -uworklog -pworklog --single-transaction worklog > ../worklog-backup.sql
+```
+
+不使用 Docker 時：
+
+```bash
+mariadb-dump -h 127.0.0.1 -uworklog -pworklog --single-transaction worklog > ../worklog-backup.sql
+```
+
+確認備份檔不是空的，再回到 `backend` 執行 `npm run migration:run`。
 
 ## 三、常用指令
 
