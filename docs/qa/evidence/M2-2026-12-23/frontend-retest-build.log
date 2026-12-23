@@ -1,0 +1,16 @@
+
+> worklog-frontend@0.0.0 build
+> ng build
+
+❯ Building...
+✔ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main-2HATL4ZI.js    | main          | 362.87 kB |                92.36 kB
+styles-WQDJHTQR.css | styles        |   3.02 kB |               961 bytes
+
+                    | Initial total | 365.89 kB |                93.32 kB
+
+Application bundle generation complete. [1.562 seconds] - 2026-12-23T02:39:14.962Z
+
+Output location: /Users/hitrustmc/Desktop/project/9a/daily-action/frontend/dist/frontend
+
