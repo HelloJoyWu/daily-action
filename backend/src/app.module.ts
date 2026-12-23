@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CalendarModule } from './calendar/calendar.module';
 import { buildDataSourceOptions } from './config/database.config';
 import { DailyRecordModule } from './daily-record/daily-record.module';
 import { HealthController } from './health/health.controller';
@@ -20,6 +21,7 @@ import { WorkModule } from './work/work.module';
     WorkModule,
     ScheduleModule,
     DailyRecordModule,
+    CalendarModule,
   ],
   controllers: [HealthController],
 })

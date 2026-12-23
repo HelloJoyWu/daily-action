@@ -34,7 +34,8 @@ const recordNotFound = () =>
   );
 
 /** 以 0.1 小時為單位的整數計算，避免浮點數累加誤差 */
-const toTenths = (hours: number | string) => Math.round(Number(hours) * 10);
+export const toTenths = (hours: number | string) =>
+  Math.round(Number(hours) * 10);
 
 @Injectable()
 export class DailyRecordService {
