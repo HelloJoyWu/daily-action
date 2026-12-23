@@ -1,0 +1,16 @@
+
+> worklog-frontend@0.0.0 build
+> ng build
+
+❯ Building...
+✔ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main-NSWPALA2.js    | main          | 387.83 kB |                97.08 kB
+styles-WQDJHTQR.css | styles        |   3.02 kB |               961 bytes
+
+                    | Initial total | 390.85 kB |                98.04 kB
+
+Application bundle generation complete. [2.233 seconds] - 2026-12-23T03:30:49.055Z
+
+Output location: /Users/hitrustmc/Desktop/project/9a/daily-action/frontend/dist/frontend
+

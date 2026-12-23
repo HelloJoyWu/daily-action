@@ -1,0 +1,8 @@
+created: PASS
+planned: PASS
+recorded: PASS
+completed: PASS
+reopened: PASS
+deleted: PASS
+CSV: PASS BOM, headers, quoting, multiline, formula-prefix escaping, deleted work excluded
+[{"id": "fd8a41d6-c70c-40d5-8493-6dc4c49eba22", "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2", "title": "M3拖曳驗收", "estimatedDurationDays": 5, "startDate": null, "status": "IN_PROGRESS", "completedAt": null, "outputModes": ["ADD"], "version": 2, "plannedDateCount": 2, "hasSchedule": true, "firstPlannedDate": "2026-12-23", "createdAt": "2026-12-23T03:31:54.944Z", "updatedAt": "2026-12-23T03:31:54.956Z"}, {"id": "d24b4f4c-f2d0-434b-a2ae-2ca4ca210387", "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2", "title": "M3未排程驗收", "estimatedDurationDays": 5, "startDate": null, "status": "IN_PROGRESS", "completedAt": null, "outputModes": ["ADD"], "version": 1, "plannedDateCount": 0, "hasSchedule": false, "firstPlannedDate": null, "createdAt": "2026-12-23T03:31:54.948Z", "updatedAt": "2026-12-23T03:31:54.948Z"}]

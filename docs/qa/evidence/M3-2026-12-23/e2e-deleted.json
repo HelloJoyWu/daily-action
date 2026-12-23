@@ -1,0 +1,18 @@
+{
+  "work": null,
+  "calendar": {
+    "month": "2026-12",
+    "totalHours": 0,
+    "works": [],
+    "days": [],
+    "typeHours": []
+  },
+  "day": {
+    "date": "2026-12-23",
+    "totalHours": 0,
+    "remainingHours": 24,
+    "items": [],
+    "plannedWorks": []
+  },
+  "records": null
+}

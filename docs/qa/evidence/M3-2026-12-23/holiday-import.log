@@ -1,0 +1,6 @@
+
+> worklog-backend@0.0.1 holiday:import
+> ts-node src/scripts/import-holidays.ts --file ../data/holidays/2026.csv --file ../data/holidays/2027.csv --source-url https://data.gov.tw/dataset/14718 --fetched-at 2026-12-22
+
+[2026] 2026.csv：完整，已啟用；365 天；sha256=0edd80d36862…
+[2027] 2027.csv：完整，已啟用；365 天；sha256=e30df188649b…

@@ -1,0 +1,41 @@
+{
+  "work": {
+    "id": "e29a67a8-4c65-4508-b353-69ead931806c",
+    "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2",
+    "title": "M3整合全流程",
+    "estimatedDurationDays": 5,
+    "startDate": "2026-12-22",
+    "status": "IN_PROGRESS",
+    "completedAt": null,
+    "outputModes": [
+      "ADD"
+    ],
+    "version": 1,
+    "plannedDateCount": 0,
+    "hasSchedule": false,
+    "firstPlannedDate": null,
+    "createdAt": "2026-12-23T03:31:54.784Z",
+    "updatedAt": "2026-12-23T03:31:54.784Z"
+  },
+  "calendar": {
+    "month": "2026-12",
+    "totalHours": 0,
+    "works": [],
+    "days": [],
+    "typeHours": []
+  },
+  "day": {
+    "date": "2026-12-23",
+    "totalHours": 0,
+    "remainingHours": 24,
+    "items": [],
+    "plannedWorks": []
+  },
+  "records": {
+    "items": [],
+    "page": 1,
+    "pageSize": 20,
+    "total": 0,
+    "totalHours": 0
+  }
+}

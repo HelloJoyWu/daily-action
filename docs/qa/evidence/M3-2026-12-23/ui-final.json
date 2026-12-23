@@ -1,0 +1,156 @@
+{
+  "work": {
+    "id": "fd8a41d6-c70c-40d5-8493-6dc4c49eba22",
+    "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2",
+    "title": "M3拖曳驗收",
+    "estimatedDurationDays": 5,
+    "startDate": null,
+    "status": "IN_PROGRESS",
+    "completedAt": null,
+    "outputModes": [
+      "ADD"
+    ],
+    "version": 3,
+    "plannedDateCount": 2,
+    "hasSchedule": true,
+    "firstPlannedDate": "2026-12-24",
+    "createdAt": "2026-12-23T03:31:54.944Z",
+    "updatedAt": "2026-12-23T03:33:04.134Z"
+  },
+  "records": {
+    "items": [
+      {
+        "id": "618fe1a3-466b-4028-9995-95abc33f4715",
+        "workId": "fd8a41d6-c70c-40d5-8493-6dc4c49eba22",
+        "date": "2026-12-23",
+        "durationHours": 0.3,
+        "content": "- CSV, \"測試\"\n第二行",
+        "version": 1,
+        "createdAt": "2026-12-23T03:31:54.971Z",
+        "updatedAt": "2026-12-23T03:31:54.971Z"
+      },
+      {
+        "id": "535d78b1-c29b-4749-91ab-243493006e06",
+        "workId": "fd8a41d6-c70c-40d5-8493-6dc4c49eba22",
+        "date": "2026-12-23",
+        "durationHours": 0.2,
+        "content": "- CSV, \"測試\"\n第二行",
+        "version": 1,
+        "createdAt": "2026-12-23T03:31:54.967Z",
+        "updatedAt": "2026-12-23T03:31:54.967Z"
+      },
+      {
+        "id": "4a663bba-c8a1-422b-a6ba-0e3dcf8ab99d",
+        "workId": "fd8a41d6-c70c-40d5-8493-6dc4c49eba22",
+        "date": "2026-12-23",
+        "durationHours": 0.1,
+        "content": "- CSV, \"測試\"\n第二行",
+        "version": 1,
+        "createdAt": "2026-12-23T03:31:54.962Z",
+        "updatedAt": "2026-12-23T03:31:54.962Z"
+      }
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 3,
+    "totalHours": 0.6
+  },
+  "schedule": {
+    "items": [
+      {
+        "id": "ab8aeb9c-a602-4fba-a215-61ecd5dc65e8",
+        "date": "2026-12-24",
+        "state": "ACTIVE",
+        "source": "MANUAL",
+        "holidayOverride": false,
+        "unverifiedConfirmed": false,
+        "calendarVersionId": "8b0dacd5-56b4-4492-a236-4c4ed37537df",
+        "cancelReason": null,
+        "cancelledAt": null
+      },
+      {
+        "id": "fbd11056-17fb-4a8e-81bb-507c8cf88345",
+        "date": "2026-12-25",
+        "state": "ACTIVE",
+        "source": "MANUAL",
+        "holidayOverride": true,
+        "unverifiedConfirmed": false,
+        "calendarVersionId": "8b0dacd5-56b4-4492-a236-4c4ed37537df",
+        "cancelReason": null,
+        "cancelledAt": null
+      }
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 2
+  },
+  "calendar": {
+    "month": "2026-12",
+    "totalHours": 0.6,
+    "works": [
+      {
+        "id": "fd8a41d6-c70c-40d5-8493-6dc4c49eba22",
+        "title": "M3拖曳驗收",
+        "status": "IN_PROGRESS",
+        "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2",
+        "version": 3
+      },
+      {
+        "id": "d24b4f4c-f2d0-434b-a2ae-2ca4ca210387",
+        "title": "M3未排程驗收",
+        "status": "IN_PROGRESS",
+        "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2",
+        "version": 2
+      }
+    ],
+    "days": [
+      {
+        "date": "2026-12-23",
+        "plannedWorkIds": [],
+        "totalHours": 0.6,
+        "recordedWorks": [
+          {
+            "workId": "fd8a41d6-c70c-40d5-8493-6dc4c49eba22",
+            "hours": 0.6
+          }
+        ]
+      },
+      {
+        "date": "2026-12-24",
+        "plannedWorkIds": [
+          "fd8a41d6-c70c-40d5-8493-6dc4c49eba22"
+        ],
+        "totalHours": 0,
+        "recordedWorks": []
+      },
+      {
+        "date": "2026-12-25",
+        "plannedWorkIds": [
+          "fd8a41d6-c70c-40d5-8493-6dc4c49eba22"
+        ],
+        "totalHours": 0,
+        "recordedWorks": []
+      },
+      {
+        "date": "2026-12-26",
+        "plannedWorkIds": [
+          "d24b4f4c-f2d0-434b-a2ae-2ca4ca210387"
+        ],
+        "totalHours": 0,
+        "recordedWorks": []
+      }
+    ],
+    "typeHours": [
+      {
+        "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2",
+        "hours": 0.6
+      }
+    ]
+  },
+  "unscheduled": {
+    "items": [],
+    "page": 1,
+    "pageSize": 20,
+    "total": 0
+  }
+}

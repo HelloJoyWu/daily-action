@@ -1,0 +1,111 @@
+{
+  "work": {
+    "id": "e29a67a8-4c65-4508-b353-69ead931806c",
+    "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2",
+    "title": "M3整合全流程",
+    "estimatedDurationDays": 5,
+    "startDate": "2026-12-22",
+    "status": "COMPLETED",
+    "completedAt": "2026-12-23T03:31:54.892Z",
+    "outputModes": [
+      "ADD"
+    ],
+    "version": 3,
+    "plannedDateCount": 2,
+    "hasSchedule": true,
+    "firstPlannedDate": "2026-12-22",
+    "createdAt": "2026-12-23T03:31:54.784Z",
+    "updatedAt": "2026-12-23T03:31:54.897Z"
+  },
+  "calendar": {
+    "month": "2026-12",
+    "totalHours": 1.5,
+    "works": [
+      {
+        "id": "e29a67a8-4c65-4508-b353-69ead931806c",
+        "title": "M3整合全流程",
+        "status": "COMPLETED",
+        "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2",
+        "version": 3
+      }
+    ],
+    "days": [
+      {
+        "date": "2026-12-22",
+        "plannedWorkIds": [
+          "e29a67a8-4c65-4508-b353-69ead931806c"
+        ],
+        "totalHours": 0,
+        "recordedWorks": []
+      },
+      {
+        "date": "2026-12-23",
+        "plannedWorkIds": [
+          "e29a67a8-4c65-4508-b353-69ead931806c"
+        ],
+        "totalHours": 1.5,
+        "recordedWorks": [
+          {
+            "workId": "e29a67a8-4c65-4508-b353-69ead931806c",
+            "hours": 1.5
+          }
+        ]
+      }
+    ],
+    "typeHours": [
+      {
+        "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2",
+        "hours": 1.5
+      }
+    ]
+  },
+  "day": {
+    "date": "2026-12-23",
+    "totalHours": 1.5,
+    "remainingHours": 22.5,
+    "items": [
+      {
+        "id": "17be2181-6f1f-4596-8d88-be1c26b4a1f4",
+        "workId": "e29a67a8-4c65-4508-b353-69ead931806c",
+        "date": "2026-12-23",
+        "durationHours": 1.5,
+        "content": "- 測試, \"引號\"\n第二行",
+        "version": 1,
+        "createdAt": "2026-12-23T03:31:54.868Z",
+        "updatedAt": "2026-12-23T03:31:54.868Z",
+        "work": {
+          "id": "e29a67a8-4c65-4508-b353-69ead931806c",
+          "title": "M3整合全流程",
+          "status": "COMPLETED",
+          "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2"
+        }
+      }
+    ],
+    "plannedWorks": [
+      {
+        "id": "e29a67a8-4c65-4508-b353-69ead931806c",
+        "title": "M3整合全流程",
+        "status": "COMPLETED",
+        "workTypeId": "1f908c79-571e-4ab0-ae59-efd00820def2"
+      }
+    ]
+  },
+  "records": {
+    "items": [
+      {
+        "id": "17be2181-6f1f-4596-8d88-be1c26b4a1f4",
+        "workId": "e29a67a8-4c65-4508-b353-69ead931806c",
+        "date": "2026-12-23",
+        "durationHours": 1.5,
+        "content": "- 測試, \"引號\"\n第二行",
+        "version": 1,
+        "createdAt": "2026-12-23T03:31:54.868Z",
+        "updatedAt": "2026-12-23T03:31:54.868Z"
+      }
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+    "totalHours": 1.5
+  }
+}
