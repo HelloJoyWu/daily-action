@@ -24,7 +24,15 @@
 </div>
 <div class="grid">
   @for (c of cells(); track c.date) {
-    @if (selectable()) {
+    @if (cell(); as template) {
+      <div
+        class="cell custom"
+        [class.off]="c.off"
+        [style.grid-column-start]="c.day === 1 ? lead() + 1 : null"
+      >
+        <ng-container [ngTemplateOutlet]="template" [ngTemplateOutletContext]="{ $implicit: c }" />
+      </div>
+    } @else if (selectable()) {
       <button
         type="button"
         [class]="'cell ' + (c.mark?.kind ?? '')"

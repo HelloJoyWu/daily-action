@@ -60,3 +60,14 @@ nav {
     }
   }
 }
+
+@media (max-width: 374px) {
+  nav {
+    flex-wrap: wrap;
+    margin-inline: -5px;
+
+    a {
+      padding-inline: 5px;
+    }
+  }
+}

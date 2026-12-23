@@ -149,6 +149,23 @@ export interface WorkRecords extends Page<DailyRecord> {
   totalHours: number;
 }
 
+export interface CalendarDay {
+  date: string;
+  /** 當天有有效排程的工作；與 recordedWorks 互不推算 */
+  plannedWorkIds: string[];
+  totalHours: number;
+  recordedWorks: { workId: string; hours: number }[];
+}
+
+export interface CalendarMonth {
+  month: string;
+  totalHours: number;
+  works: (WorkSummary & { version: number })[];
+  /** 只列有排程或有紀錄的日期 */
+  days: CalendarDay[];
+  typeHours: { workTypeId: string; hours: number }[];
+}
+
 export interface WorkFilter {
   page: number;
   pageSize: number;
@@ -252,6 +269,15 @@ export class ApiService {
 
   day(date: string): Observable<DayView> {
     return this.http.get<DayView>(`${API_BASE}/daily-records`, { params: { date } });
+  }
+
+  calendar(month: string): Observable<CalendarMonth> {
+    return this.http.get<CalendarMonth>(`${API_BASE}/calendar`, { params: { month } });
+  }
+
+  /** 該月紀錄的 CSV 下載網址 */
+  calendarExportUrl(month: string): string {
+    return `${API_BASE}/calendar/export?month=${month}`;
   }
 
   workRecords(workId: string, page: number): Observable<WorkRecords> {

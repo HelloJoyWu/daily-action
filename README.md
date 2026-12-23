@@ -19,7 +19,7 @@
 └─ docker-compose.yml    開發用 MariaDB
 ```
 
-目前進度：M3（整合月曆）後端已實作、畫面尚未開始，契約見 [docs/spec/M3-月曆契約草案.md](docs/spec/M3-月曆契約草案.md)。**M2（每日工作紀錄）已完成並通過本機驗收**（範圍見 [docs/qa/M2-本機驗收-2026-12-23.md](docs/qa/M2-本機驗收-2026-12-23.md)），契約見 [docs/spec/M2-API與交易契約草案.md](docs/spec/M2-API與交易契約草案.md)，驗收狀態見 [docs/qa/M2-驗收案例.md](docs/qa/M2-驗收案例.md)。**M1 已完成並通過本機驗收**（範圍見 [docs/qa/M1-本機驗收-2026-12-22.md](docs/qa/M1-本機驗收-2026-12-22.md)）。契約見 [docs/spec/M1-API與交易契約草案.md](docs/spec/M1-API與交易契約草案.md)，驗收狀態見 [docs/qa/M1-契約審查與驗收案例.md](docs/qa/M1-契約審查與驗收案例.md)。M0 詳見 [docs/M0-交付報告.md](docs/M0-交付報告.md)。
+目前進度：**M3（整合月曆）已完成，待本機驗收**，驗收狀態見 [docs/qa/M3-驗收案例.md](docs/qa/M3-驗收案例.md)，契約見 [docs/spec/M3-月曆契約草案.md](docs/spec/M3-月曆契約草案.md)。**M2（每日工作紀錄）已完成並通過本機驗收**（範圍見 [docs/qa/M2-本機驗收-2026-12-23.md](docs/qa/M2-本機驗收-2026-12-23.md)），契約見 [docs/spec/M2-API與交易契約草案.md](docs/spec/M2-API與交易契約草案.md)，驗收狀態見 [docs/qa/M2-驗收案例.md](docs/qa/M2-驗收案例.md)。**M1 已完成並通過本機驗收**（範圍見 [docs/qa/M1-本機驗收-2026-12-22.md](docs/qa/M1-本機驗收-2026-12-22.md)）。契約見 [docs/spec/M1-API與交易契約草案.md](docs/spec/M1-API與交易契約草案.md)，驗收狀態見 [docs/qa/M1-契約審查與驗收案例.md](docs/qa/M1-契約審查與驗收案例.md)。M0 詳見 [docs/M0-交付報告.md](docs/M0-交付報告.md)。
 
 ---
 

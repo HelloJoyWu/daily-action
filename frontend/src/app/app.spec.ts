@@ -18,6 +18,7 @@ describe('App 外框與路由', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect([...el.querySelectorAll('nav a')].map((a) => a.textContent)).toEqual([
+      '月曆',
       '工作',
       '每日紀錄',
       '工作類型',
@@ -26,9 +27,9 @@ describe('App 外框與路由', () => {
     expect(el.querySelector('time')?.textContent).toMatch(/^\d{4}-\d\d-\d\d$/);
   });
 
-  it('未知網址導到工作清單', async () => {
+  it('未知網址導到月曆', async () => {
     const harness = await RouterTestingHarness.create('/nope');
-    TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/v1.1/works');
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('工作');
+    TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/v1.1/calendar');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('月曆');
   });
 });

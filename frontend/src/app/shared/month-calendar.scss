@@ -112,6 +112,13 @@
   }
 }
 
+/* 內容自行決定留白，整格都能點選與放置 */
+.cell.custom {
+  justify-content: stretch;
+  min-height: 116px;
+  padding: 0;
+}
+
 button.cell {
   border-color: #c5cec8;
   cursor: pointer;
@@ -154,6 +161,11 @@ button.cell {
 
   .cell {
     padding: 4px;
+  }
+
+  .cell.custom {
+    min-height: 72px;
+    padding: 0;
   }
 
   .weekdays span {

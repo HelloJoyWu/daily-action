@@ -1,0 +1,212 @@
+<main class="page wide">
+  <div class="between">
+    <h1>月曆</h1>
+    <!-- 放在標題列，出現時不會把月曆往下推 -->
+    <p class="status" role="status">{{ notice() }}</p>
+    <div class="row">
+      @if (date() !== today()) {
+        <button type="button" class="btn" (click)="select(today())">回到今天</button>
+      }
+      <a class="btn btn-primary" routerLink="/works/new">新增工作</a>
+    </div>
+  </div>
+
+  @if (error(); as message) {
+    <div class="row">
+      <p class="error" role="alert">{{ message }}</p>
+      <button type="button" class="btn" (click)="reload()">重新載入</button>
+    </div>
+  }
+
+  <div class="columns reverse">
+    <section class="card main" aria-label="月曆">
+      <app-month-calendar
+        [month]="month()"
+        (monthChange)="changeMonth($event)"
+        [today]="today()"
+        [cell]="cell"
+      />
+      <ng-template #cell let-c>
+        @let info = cellOf(c.date);
+        <div
+          class="day-cell"
+          [class.selected]="c.date === date()"
+          [class.over]="c.date === over()"
+          [attr.data-date]="c.date"
+          (click)="select(c.date)"
+          (dragover)="dragOver($event, c.date)"
+          (dragleave)="dragLeave($event, c.date)"
+          (drop)="drop($event, c.date)"
+        >
+          <div class="top">
+            <button
+              type="button"
+              [class.today]="c.today"
+              [attr.aria-label]="cellLabel(c, info.count, info.day?.totalHours)"
+              [attr.aria-pressed]="c.date === date()"
+            >
+              {{ c.day }}
+            </button>
+            @if (info.day?.totalHours; as hours) {
+              <span class="hours">{{ hours }}<span class="unit"> 小時</span></span>
+            }
+          </div>
+          @if (c.text) {
+            <span class="note">{{ c.text }}</span>
+          }
+          @for (w of info.shown; track w.id) {
+            <span
+              class="chip"
+              [class.done]="w.status === 'COMPLETED'"
+              [style.--type-color]="color(w)"
+              [title]="w.title"
+              [attr.draggable]="w.status !== 'COMPLETED'"
+              (dragstart)="startDrag($event, w, c.date)"
+              (dragend)="endDrag()"
+              >{{ w.status === 'COMPLETED' ? '✓ ' : '' }}{{ w.title }}</span
+            >
+          }
+          @if (info.count > info.shown.length) {
+            <span class="more">還有 {{ info.count - info.shown.length }} 項</span>
+          }
+          @if (info.count) {
+            <span class="count">{{ info.count }} 項</span>
+          }
+        </div>
+      </ng-template>
+
+      <div class="summary" aria-label="本月時數" role="group">
+        @if (data(); as d) {
+          <span
+            >這個月已填 <strong>{{ d.totalHours }}</strong> 小時</span
+          >
+          @for (t of d.typeHours; track t.workTypeId) {
+            @let type = typeById().get(t.workTypeId);
+            <span class="type-chip" [style.--type-color]="type?.color"
+              >{{ type?.name }} {{ t.hours }} 小時</span
+            >
+          }
+          @if (d.totalHours) {
+            <a class="btn" [href]="exportUrl()" download>匯出這個月的紀錄</a>
+          }
+        } @else if (!error()) {
+          <span>載入中…</span>
+        }
+      </div>
+    </section>
+
+    <div class="side">
+      <section class="card box" aria-labelledby="day-title">
+        <div>
+          <h2 id="day-title">{{ date() }} {{ weekday() }}</h2>
+          @if (holidayNote(); as note) {
+            <p class="holiday">{{ note }}</p>
+          }
+        </div>
+
+        <h3>排定的工作</h3>
+        @if (planned().length) {
+          <ul class="list" aria-label="排定的工作">
+            @for (w of planned(); track w.id) {
+              <li>
+                <a class="type-chip" [style.--type-color]="color(w)" [routerLink]="['/works', w.id]"
+                  ><span>{{ w.title }}</span></a
+                >
+                @if (w.status === 'COMPLETED') {
+                  <span class="muted">已完成</span>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn small"
+                    [attr.aria-label]="'改到別天：' + w.title"
+                    (click)="openMove({ work: w, from: date(), to: null })"
+                  >
+                    改到別天
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        } @else if (data()) {
+          <p class="muted">這天沒有排工作。</p>
+        }
+
+        <h3>實際紀錄</h3>
+        @if (day(); as d) {
+          @if (d.items.length) {
+            <p>共 {{ d.totalHours }} 小時</p>
+            <ul class="list records" aria-label="實際紀錄">
+              @for (r of d.items; track r.id) {
+                <li>
+                  <div class="between">
+                    <a [routerLink]="['/works', r.workId]">{{ r.work.title }}</a>
+                    <strong>{{ r.durationHours }} 小時</strong>
+                  </div>
+                  <p class="content">{{ r.content }}</p>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted">{{ isFuture() ? '還沒到這一天。' : '這天還沒有紀錄。' }}</p>
+          }
+        } @else if (!error()) {
+          <p>載入中…</p>
+        }
+        @if (!isFuture()) {
+          <a
+            class="btn"
+            routerLink="/daily"
+            [queryParams]="{ date: date() === today() ? null : date() }"
+            >填這天的紀錄</a
+          >
+        }
+      </section>
+
+      @if (unscheduled(); as un) {
+        @if (un.total) {
+          <section class="card box" aria-labelledby="unscheduled-title">
+            <div>
+              <h2 id="unscheduled-title">還沒排日期 {{ un.total }} 項</h2>
+              <p class="muted hint">拖到月曆上，或按「排到某天」。</p>
+            </div>
+            <ul class="list" aria-label="還沒排日期">
+              @for (w of un.items; track w.id) {
+                <li
+                  class="draggable"
+                  draggable="true"
+                  (dragstart)="startDrag($event, w, null)"
+                  (dragend)="endDrag()"
+                >
+                  <a
+                    class="type-chip"
+                    draggable="false"
+                    [style.--type-color]="color(w)"
+                    [routerLink]="['/works', w.id]"
+                    ><span>{{ w.title }}</span></a
+                  >
+                  <button
+                    type="button"
+                    class="btn small"
+                    [attr.aria-label]="'排到某天：' + w.title"
+                    (click)="openMove({ work: w, from: null, to: null })"
+                  >
+                    排到某天
+                  </button>
+                </li>
+              }
+            </ul>
+            @if (un.items.length < un.total && un.pageSize < 100) {
+              <button type="button" class="btn" (click)="showAllUnscheduled()">
+                {{ un.total > 100 ? '顯示前 100 項' : '顯示全部 ' + un.total + ' 項' }}
+              </button>
+            }
+          </section>
+        }
+      }
+    </div>
+  </div>
+
+  @if (moving(); as m) {
+    <app-move-dialog [move]="m" (dismissed)="moving.set(null)" (finished)="finishMove(m, $event)" />
+  }
+</main>

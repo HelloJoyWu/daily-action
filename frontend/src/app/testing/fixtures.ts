@@ -1,4 +1,6 @@
 import type {
+  CalendarDay,
+  CalendarMonth,
   DayView,
   PlannedDate,
   Work,
@@ -93,5 +95,34 @@ export const dayView = (
     remainingHours: (240 - total) / 10,
     items,
     plannedWorks,
+  };
+};
+
+export const calendarDay = (
+  date: string,
+  plannedWorkIds: string[],
+  recorded: Record<string, number> = {},
+): CalendarDay => {
+  const recordedWorks = Object.entries(recorded).map(([workId, hours]) => ({ workId, hours }));
+  return {
+    date,
+    plannedWorkIds,
+    totalHours: recordedWorks.reduce((n, r) => n + r.hours, 0),
+    recordedWorks,
+  };
+};
+
+export const calendarMonth = (
+  month: string,
+  works: WorkSummary[] = [],
+  days: CalendarDay[] = [],
+): CalendarMonth => {
+  const totalHours = days.reduce((n, d) => n + d.totalHours, 0);
+  return {
+    month,
+    totalHours,
+    works: works.map((w) => ({ ...w, version: 7 })),
+    days,
+    typeHours: totalHours ? [{ workTypeId: 't1', hours: totalHours }] : [],
   };
 };

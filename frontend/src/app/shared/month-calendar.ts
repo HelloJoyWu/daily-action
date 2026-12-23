@@ -1,4 +1,14 @@
-import { Component, computed, effect, inject, input, model, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  TemplateRef,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+  output,
+} from '@angular/core';
 import { HolidayYears } from '../core/holiday-years';
 import {
   MAX_MONTH,
@@ -16,9 +26,21 @@ export interface DateMark {
   label: string;
 }
 
+/** 提供給自訂日期格的資料 */
+export interface CalendarCell {
+  date: string;
+  day: number;
+  /** 週末或官方假日 */
+  off: boolean;
+  today: boolean;
+  text: string;
+  label: string;
+}
+
 /** 單月月曆；官方假日由所在頁面提供的 HolidayYears 取得 */
 @Component({
   selector: 'app-month-calendar',
+  imports: [NgTemplateOutlet],
   templateUrl: './month-calendar.html',
   styleUrl: './month-calendar.scss',
 })
@@ -32,6 +54,8 @@ export class MonthCalendar {
   /** 可以點選日期 */
   readonly selectable = input(false);
   readonly pick = output<string>();
+  /** 自訂日期格內容；提供時不使用 marks 與 selectable */
+  readonly cell = input<TemplateRef<{ $implicit: CalendarCell }>>();
 
   protected readonly weekdays = [...'一二三四五六日'];
   protected readonly year = computed(() => yearOf(this.month()));

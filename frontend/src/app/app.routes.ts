@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { CalendarPage } from './pages/calendar/calendar-page';
 import { DailyPage } from './pages/daily/daily-page';
 import { AutoSchedulePage } from './pages/schedule/auto-schedule-page';
 import { ManualSchedulePage } from './pages/schedule/manual-schedule-page';
@@ -9,6 +10,7 @@ import { WorkTypesPage } from './pages/work-types/work-types-page';
 import { WorksPage } from './pages/works/works-page';
 
 export const routes: Routes = [
+  { path: 'calendar', component: CalendarPage, title: '月曆｜日有作為' },
   { path: 'works', component: WorksPage, title: '工作｜日有作為' },
   { path: 'works/new', component: WorkFormPage, title: '新增工作｜日有作為' },
   { path: 'works/:id', component: WorkDetailPage, title: '工作內容｜日有作為' },
@@ -18,5 +20,5 @@ export const routes: Routes = [
   { path: 'daily', component: DailyPage, title: '每日紀錄｜日有作為' },
   { path: 'work-types', component: WorkTypesPage, title: '工作類型｜日有作為' },
   { path: 'status', component: StatusPage, title: '系統狀態｜日有作為' },
-  { path: '**', redirectTo: 'works' },
+  { path: '**', redirectTo: 'calendar' },
 ];
