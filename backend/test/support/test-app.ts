@@ -28,11 +28,24 @@ export async function createTestApp(): Promise<{
   }).compile();
   const app = module.createNestApplication<NestExpressApplication>();
   configureApp(app);
-  await app.init();
+  // 先開始監聽，避免 supertest 在並行請求時重複啟動伺服器
+  await app.listen(0, '127.0.0.1');
   const ds = app.get(DataSource);
   const [row] = await ds.query<{ db: string }[]>('SELECT DATABASE() AS db');
   if (row.db !== testDbName) throw new Error(`連到非測試資料庫：${row.db}`);
   await ds.dropDatabase();
   await ds.runMigrations();
   return { app, ds };
+}
+
+/** 依序回復到指定的 migration 也被回復為止；不受之後新增的 migration 影響 */
+export async function undoThrough(ds: DataSource, name: string): Promise<void> {
+  for (;;) {
+    const [last] = await ds.query<{ name: string }[]>(
+      'SELECT name FROM migrations ORDER BY timestamp DESC LIMIT 1',
+    );
+    if (!last) throw new Error(`找不到 migration：${name}`);
+    await ds.undoLastMigration();
+    if (last.name === name) return;
+  }
 }

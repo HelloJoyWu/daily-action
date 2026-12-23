@@ -9,7 +9,7 @@ import request from 'supertest';
 import type { DataSource } from 'typeorm';
 import { API_PREFIX } from '../src/app-setup';
 import type { WorkTypeResponse } from '../src/work-type/work-type.dto';
-import { createTestApp } from './support/test-app';
+import { createTestApp, undoThrough } from './support/test-app';
 
 const URL = `/${API_PREFIX}/work-types`;
 const COLOR = '#1E88E5';
@@ -238,7 +238,7 @@ describe('刪除', () => {
 
 describe('WorkTypeNameKey migration', () => {
   it('既有名稱前後含空白時拒絕執行，不改寫資料', async () => {
-    await ds.undoLastMigration();
+    await undoThrough(ds, 'WorkTypeNameKey1797923000000');
     try {
       await ds.query(
         `INSERT INTO work_type (id, name, color) VALUES (UUID(), ' ECN', '#000000')`,

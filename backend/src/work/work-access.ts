@@ -1,6 +1,6 @@
 import { HttpStatus } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
-import { AppError } from '../common/app-error';
+import { AppError, VersionConflictError } from '../common/app-error';
 import { PlannedDate, PlannedDateState } from '../entities/planned-date.entity';
 import { WorkOutputMode } from '../entities/work-output-mode.entity';
 import { Work, WorkStatus } from '../entities/work.entity';
@@ -29,12 +29,7 @@ export async function lockWork(
 export function assertVersion(work: Work | null, version: number): Work {
   if (!work) throw workNotFound();
   if (work.version !== version) {
-    throw new AppError(
-      'VERSION_CONFLICT',
-      '這項工作已被其他操作修改，請重新載入後再試',
-      HttpStatus.CONFLICT,
-      { currentVersion: work.version },
-    );
+    throw new VersionConflictError('這項工作', work.version);
   }
   return work;
 }

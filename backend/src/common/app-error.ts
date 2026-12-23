@@ -25,6 +25,18 @@ export class ValidationError extends AppError {
   }
 }
 
+/** 樂觀鎖衝突；subject 例如「這項工作」 */
+export class VersionConflictError extends AppError {
+  constructor(subject: string, currentVersion: number) {
+    super(
+      'VERSION_CONFLICT',
+      `${subject}已被其他操作修改，請重新載入後再試`,
+      HttpStatus.CONFLICT,
+      { currentVersion },
+    );
+  }
+}
+
 export class HolidayDataIncompleteError extends AppError {
   constructor(public readonly missingYears: number[]) {
     super(

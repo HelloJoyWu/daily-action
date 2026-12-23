@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
-import { Clock } from '../common/clock';
+import { ClockModule } from '../common/clock.module';
 import { WorkController } from './work.controller';
 import { WorkService } from './work.service';
 
 @Module({
+  imports: [ClockModule],
   controllers: [WorkController],
-  providers: [WorkService, Clock],
+  providers: [WorkService],
 })
 export class WorkModule {}

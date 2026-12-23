@@ -102,6 +102,7 @@ describe('Migration', () => {
       'migrations',
       'planned_date',
       'work',
+      'work_day',
       'work_output_mode',
       'work_type',
     ]);
@@ -237,15 +238,15 @@ describe('DailyRecord 約束', () => {
       `SELECT duration_hour FROM daily_record WHERE work_id = ? ORDER BY duration_hour`,
       [id],
     );
-    expect(rows.map((r) => r.duration_hour)).toEqual(['1.50', '2.00']);
+    expect(rows.map((r) => r.duration_hour)).toEqual(['1.5', '2.0']);
   });
 
   it.each([
     [0, false],
     [-1, false],
-    [0.01, true],
+    [0.1, true],
     [24, true],
-    [24.01, false],
+    [24.1, false],
   ])('單筆時數 %s → 允許 = %s', async (hour, ok) => {
     const id = await insertWork();
     const p = q(
