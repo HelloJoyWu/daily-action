@@ -102,12 +102,16 @@ export const calendarDay = (
   date: string,
   plannedWorkIds: string[],
   recorded: Record<string, number> = {},
+  unlinked: number[] = [],
 ): CalendarDay => {
   const recordedWorks = Object.entries(recorded).map(([workId, hours]) => ({ workId, hours }));
+  const unlinkedHours = unlinked.reduce((n, h) => n + h, 0);
   return {
     date,
     plannedWorkIds,
-    totalHours: recordedWorks.reduce((n, r) => n + r.hours, 0),
+    totalHours: recordedWorks.reduce((n, r) => n + r.hours, unlinkedHours),
+    recordCount: recordedWorks.length + unlinked.length,
+    unlinkedHours,
     recordedWorks,
   };
 };
@@ -118,11 +122,14 @@ export const calendarMonth = (
   days: CalendarDay[] = [],
 ): CalendarMonth => {
   const totalHours = days.reduce((n, d) => n + d.totalHours, 0);
+  const unlinkedHours = days.reduce((n, d) => n + d.unlinkedHours, 0);
+  const linkedHours = totalHours - unlinkedHours;
   return {
     month,
     totalHours,
+    unlinkedHours,
     works: works.map((w) => ({ ...w, version: 7 })),
     days,
-    typeHours: totalHours ? [{ workTypeId: 't1', hours: totalHours }] : [],
+    typeHours: linkedHours ? [{ workTypeId: 't1', hours: linkedHours }] : [],
   };
 };

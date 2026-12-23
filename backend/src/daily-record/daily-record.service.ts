@@ -37,6 +37,13 @@ const recordNotFound = () =>
 export const toTenths = (hours: number | string) =>
   Math.round(Number(hours) * 10);
 
+/**
+ * 可見紀錄的條件，須搭配 LEFT JOIN 工作（w）：未關聯，或所屬工作未刪除。
+ * TypeORM 會在 JOIN 條件排除已刪除的工作，只看 w 是否為空會把它的紀錄誤認成未關聯。
+ */
+export const VISIBLE_RECORD =
+  '(r.workId IS NULL OR (w.id IS NOT NULL AND w.deletedAt IS NULL))';
+
 @Injectable()
 export class DailyRecordService {
   constructor(
@@ -49,9 +56,9 @@ export class DailyRecordService {
       const records = await em
         .getRepository(DailyRecord)
         .createQueryBuilder('r')
-        .innerJoinAndSelect('r.work', 'w')
+        .leftJoinAndSelect('r.work', 'w')
         .where('r.date = :date', { date })
-        .andWhere('w.deletedAt IS NULL')
+        .andWhere(VISIBLE_RECORD)
         .orderBy('r.createdAt', 'ASC')
         .addOrderBy('r.id', 'ASC')
         .getMany();
@@ -80,7 +87,7 @@ export class DailyRecordService {
         remainingHours: (toTenths(MAX_DAY_HOURS) - total) / 10,
         items: records.map((r) => ({
           ...toDailyRecordResponse(r),
-          work: toWorkSummary(r.work as Work),
+          work: r.work ? toWorkSummary(r.work) : null,
         })),
         plannedWorks: plannedWorks.map(toWorkSummary),
       };
@@ -117,13 +124,14 @@ export class DailyRecordService {
     const id = randomUUID();
     await this.ensureDay(dto.date);
     return this.dataSource.transaction('REPEATABLE READ', async (em) => {
-      const works = await this.lockWorks(em, [dto.workId]);
-      if (!works.has(dto.workId)) throw workNotFound();
+      const workId = dto.workId ?? null;
+      const works = await this.lockWorks(em, [workId]);
+      if (workId && !works.has(workId)) throw workNotFound();
       await this.lockDays(em, [dto.date]);
       this.assertNotFuture(dto.date);
       await this.assertWithinLimit(em, dto.date, dto.durationHours, id);
       const repo = em.getRepository(DailyRecord);
-      await repo.insert({ id, ...dto });
+      await repo.insert({ id, ...dto, workId });
       return toDailyRecordResponse(await repo.findOneByOrFail({ id }));
     });
   }
@@ -144,18 +152,19 @@ export class DailyRecordService {
         change.workId,
       );
       const next = {
-        workId: change.workId ?? record.workId,
+        workId: change.workId === undefined ? record.workId : change.workId,
         date: change.date ?? record.date,
         durationHours: change.durationHours ?? record.durationHours,
         content: change.content ?? record.content,
       };
-      if (!works.has(next.workId)) throw workNotFound();
+      if (next.workId && !works.has(next.workId)) throw workNotFound();
       const changed = (Object.keys(next) as (keyof typeof next)[]).filter(
         (k) => next[k] !== record[k],
       );
       if (!changed.length) return toDailyRecordResponse(record);
 
-      if (changed.includes('date') || changed.includes('durationHours')) {
+      // 只有內容不影響總時數
+      if (changed.some((k) => k !== 'content')) {
         await this.lockDays(em, [record.date, next.date]);
         if (changed.includes('date')) this.assertNotFuture(next.date);
         await this.assertWithinLimit(em, next.date, next.durationHours, id);
@@ -182,7 +191,7 @@ export class DailyRecordService {
     em: EntityManager,
     id: string,
     version: number,
-    targetWorkId?: string,
+    targetWorkId?: string | null,
   ): Promise<{ record: DailyRecord; works: Set<string> }> {
     const record = await em.getRepository(DailyRecord).findOne({
       where: { id },
@@ -191,22 +200,23 @@ export class DailyRecordService {
     if (!record) throw recordNotFound();
     const works = await this.lockWorks(em, [
       record.workId,
-      targetWorkId ?? record.workId,
+      targetWorkId ?? null,
     ]);
-    if (!works.has(record.workId)) throw recordNotFound();
+    if (record.workId && !works.has(record.workId)) throw recordNotFound();
     if (record.version !== version) {
       throw new VersionConflictError('這筆紀錄', record.version);
     }
     return { record, works };
   }
 
-  /** 共享鎖：阻擋工作在寫入期間被刪除。回傳存在且未刪除的工作 id */
+  /** 共享鎖：阻擋工作在寫入期間被刪除。略過 null，回傳存在且未刪除的工作 id */
   private async lockWorks(
     em: EntityManager,
-    ids: string[],
+    ids: (string | null)[],
   ): Promise<Set<string>> {
     const found = new Set<string>();
-    for (const id of [...new Set(ids)].sort()) {
+    const linked = ids.filter((id) => id !== null);
+    for (const id of [...new Set(linked)].sort()) {
       const work = await em.getRepository(Work).findOne({
         select: { id: true },
         where: { id },
@@ -253,7 +263,7 @@ export class DailyRecordService {
     }
   }
 
-  /** 該日未刪除工作的總時數（不含 excludeId）加上本筆不得超過 24 小時 */
+  /** 該日可見紀錄（含未關聯，不含已刪除工作）的總時數（不含 excludeId）加上本筆不得超過 24 小時 */
   private async assertWithinLimit(
     em: EntityManager,
     date: string,
@@ -262,7 +272,7 @@ export class DailyRecordService {
   ): Promise<void> {
     const [{ total }] = await em.query<{ total: string }[]>(
       `SELECT COALESCE(SUM(r.duration_hour), 0) AS total
-       FROM daily_record r JOIN work w ON w.id = r.work_id
+       FROM daily_record r LEFT JOIN work w ON w.id = r.work_id
        WHERE r.date = ? AND r.id <> ? AND w.deleted_at IS NULL`,
       [date, excludeId],
     );

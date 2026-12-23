@@ -86,11 +86,39 @@ h3 {
   }
 }
 
-.hours {
+.recorded {
+  container-type: inline-size;
+  margin-top: auto;
+  padding: 5px 2px 1px;
+  word-break: keep-all;
+  border-top: 1px solid var(--line);
   color: var(--ink);
   font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
+  line-height: 1.4;
+
+  > span {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+    margin-right: 2px;
+    vertical-align: -3px;
+    fill: none;
+    stroke: var(--green);
+    stroke-width: 1.5;
+  }
+}
+
+.totals {
+  display: flex;
+  gap: 20px;
+
+  strong {
+    font-size: 24px;
+  }
 }
 
 .note,
@@ -218,6 +246,35 @@ h3 {
   font-size: 14px;
 }
 
+/* 依日期格的實際寬度，而不是螢幕寬度；雙欄剛出現時格子反而比較窄 */
+@container (max-width: 88px) {
+  .recorded {
+    > span {
+      display: block;
+      font-size: 12px;
+    }
+
+    svg,
+    .dot {
+      display: none;
+    }
+  }
+}
+
+@container (max-width: 56px) {
+  .recorded > span {
+    font-size: 11px;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+@container (max-width: 37px) {
+  .recorded > span {
+    font-size: 10px;
+  }
+}
+
 @media (max-width: 600px) {
   .status {
     flex-basis: 100%;
@@ -236,9 +293,13 @@ h3 {
 
   .chip,
   .more,
-  .note,
-  .unit {
+  .note {
     display: none;
+  }
+
+  .recorded {
+    align-self: stretch;
+    padding: 3px 0 1px;
   }
 
   .count {

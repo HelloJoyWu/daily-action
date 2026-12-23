@@ -48,6 +48,8 @@ interface RowState {
   conflict: boolean;
 }
 
+const WORK_GONE = '這項工作已經被刪除。請改選別的工作，或直接儲存成不關聯工作。';
+
 /** 欄位相關的後端錯誤顯示在欄位旁；其餘回傳 null */
 function fieldErrors(error: ApiError): RecordErrors | null {
   switch (error.code) {
@@ -62,7 +64,7 @@ function fieldErrors(error: ApiError): RecordErrors | null {
     case 'FUTURE_DATE_NOT_ALLOWED':
       return { date: '不能填未來的日期。' };
     case 'WORK_NOT_FOUND':
-      return { workId: '這項工作已經被刪除，請重新選擇。' };
+      return { workId: WORK_GONE };
     default:
       return null;
   }
@@ -152,10 +154,6 @@ export class DailyPage implements OnInit {
       .subscribe((day) => {
         this.day.set(day);
         this.loadError.set(null);
-        // 當天只排了一項工作時直接選好
-        if (day.plannedWorks.length === 1 && !this.draft().workId) {
-          this.draft.update((d) => ({ ...d, workId: day.plannedWorks[0].id }));
-        }
       });
     this.loadChoices();
   }
@@ -203,6 +201,10 @@ export class DailyPage implements OnInit {
         else this.createError.set(errors?.date ?? error.message);
       },
     );
+  }
+
+  protected title(record: RecordItem): string {
+    return record.work?.title ?? '未關聯工作';
   }
 
   protected open(record: RecordItem, mode: RowState['mode']): void {
@@ -309,9 +311,11 @@ export class DailyPage implements OnInit {
     this.api.allWorks().subscribe({
       next: (works) => {
         this.works.set(works);
-        // 網址帶入或先前選的工作已不存在時清掉，避免送出看不見的選項
-        if (!works.some((w) => w.id === this.draft().workId)) {
+        // 網址帶入或先前選的工作已不存在時清掉；工作是選填，不說明就會默默存成未關聯
+        const { workId } = this.draft();
+        if (workId && !works.some((w) => w.id === workId)) {
           this.draft.update((d) => ({ ...d, workId: '' }));
+          this.draftErrors.update((e) => ({ ...e, workId: WORK_GONE }));
         }
       },
       error: (e: unknown) => this.loadError.set(toApiError(e).message),

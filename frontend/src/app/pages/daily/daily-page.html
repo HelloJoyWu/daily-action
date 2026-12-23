@@ -98,12 +98,16 @@
                 <button type="button" class="btn" (click)="close(r.id)">取消</button>
               </app-record-form>
             } @else {
-              @let type = typeById().get(r.work.workTypeId);
               <div class="head">
-                <a [routerLink]="['/works', r.workId]">{{ r.work.title }}</a>
-                <span class="type-chip muted" [style.--type-color]="type?.color">{{
-                  type?.name
-                }}</span>
+                @if (r.work; as work) {
+                  @let type = typeById().get(work.workTypeId);
+                  <a [routerLink]="['/works', work.id]">{{ work.title }}</a>
+                  <span class="type-chip muted" [style.--type-color]="type?.color">{{
+                    type?.name
+                  }}</span>
+                } @else {
+                  <span class="muted">未關聯工作</span>
+                }
                 <strong>{{ r.durationHours }} 小時</strong>
               </div>
               <p class="content">{{ r.content }}</p>
@@ -128,7 +132,7 @@
                     type="button"
                     class="btn"
                     [id]="'open-' + r.id"
-                    [attr.aria-label]="'修改 ' + r.work.title + ' ' + r.durationHours + ' 小時'"
+                    [attr.aria-label]="'修改 ' + title(r) + ' ' + r.durationHours + ' 小時'"
                     (click)="open(r, 'edit')"
                   >
                     修改
@@ -136,7 +140,7 @@
                   <button
                     type="button"
                     class="btn btn-danger"
-                    [attr.aria-label]="'刪除 ' + r.work.title + ' ' + r.durationHours + ' 小時'"
+                    [attr.aria-label]="'刪除 ' + title(r) + ' ' + r.durationHours + ' 小時'"
                     (click)="open(r, 'delete')"
                   >
                     刪除

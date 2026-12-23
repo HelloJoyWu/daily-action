@@ -24,11 +24,10 @@ describe('record-value', () => {
     expect(validateRecord({ ...valid, date: '2020-01-01' }, TODAY)).toEqual({});
   });
 
-  it('工作與內容必填；內容以字計算上限', () => {
-    expect(Object.keys(validateRecord({ ...valid, workId: '', content: ' \n' }, TODAY))).toEqual([
-      'workId',
-      'content',
-    ]);
+  it('工作選填、內容必填；內容以字計算上限', () => {
+    expect(validateRecord({ ...valid, workId: '' }, TODAY)).toEqual({});
+    expect(toRecordInput({ ...valid, workId: '' }).workId).toBeNull();
+    expect(Object.keys(validateRecord({ ...valid, content: ' \n' }, TODAY))).toEqual(['content']);
     expect(validateRecord({ ...valid, content: '😀'.repeat(16000) }, TODAY)).toEqual({});
     expect(validateRecord({ ...valid, content: '😀'.repeat(16001) }, TODAY).content).toBeTruthy();
   });

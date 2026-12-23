@@ -71,6 +71,8 @@ describe('CalendarPage', () => {
     await fire(from, 'dragend');
     return over.defaultPrevented;
   };
+  const summaryOf = (date: string) =>
+    d.cell(date).querySelector('.recorded')?.textContent!.replace(/\s+/g, ' ').trim();
   const dialog = () => d.el.querySelector('dialog');
   const pick = (value: string) => d.type('#move-to', value);
 
@@ -88,15 +90,62 @@ describe('CalendarPage', () => {
   it('顯示當月排程、每日時數、總時數與類型時數', async () => {
     await open();
     expect(d.cell(TODAY).textContent).toContain('修改 BOM');
-    expect(d.cell(TODAY).textContent).toContain('1.5');
+    expect(summaryOf(TODAY)).toBe('已記錄 1.5 小時 · 1 筆');
     expect(d.cell('2026-12-25').textContent).toContain('行憲紀念日');
     expect(chip('舊工作').textContent).toContain('✓');
     expect(d.text).toContain('這個月已填 3.5 小時');
     expect(d.text).toContain('ECN 3.5 小時');
-    expect(d.button('12 月 23 日，週三，今天，排 1 項，已填 1.5 小時')).toBeTruthy();
+    expect(d.button('12 月 23 日，週三，今天，排 1 項，已記錄 1.5 小時，1 筆')).toBeTruthy();
     expect(d.el.querySelector<HTMLAnchorElement>('a[download]')!.getAttribute('href')).toBe(
       '/api/v1.1/calendar/export?month=2026-12',
     );
+  });
+
+  it('CR UI-02：有紀錄才有摘要；只有未關聯紀錄也算', async () => {
+    await open(
+      calendarMonth(
+        '2026-12',
+        [summary('w1')],
+        [
+          calendarDay('2026-12-21', ['w1'], { w1: 8 }, [1.5]),
+          calendarDay('2026-12-22', [], {}, [0.5, 2]),
+          calendarDay('2026-12-24', ['w1']),
+        ],
+      ),
+    );
+    expect(summaryOf('2026-12-21')).toBe('已記錄 9.5 小時 · 2 筆');
+    expect(summaryOf('2026-12-22')).toBe('已記錄 2.5 小時 · 2 筆');
+    expect(summaryOf('2026-12-24')).toBeUndefined();
+    expect(summaryOf('2026-12-28')).toBeUndefined();
+    expect(d.text).toContain('這個月已填 12 小時');
+    expect(d.text).toContain('ECN 8 小時');
+    expect(d.text).toContain('未關聯工作 4 小時');
+  });
+
+  it('CR UI-03：點摘要看明細；紀錄在前，未關聯沒有連結；摘要不可拖曳', async () => {
+    await open(calendarMonth('2026-12', [], [calendarDay('2026-12-22', [], { w1: 1.5 }, [2])]));
+    const recorded = d.cell('2026-12-22').querySelector<HTMLElement>('.recorded')!;
+    expect(recorded.closest('[draggable=true]')).toBeNull();
+    recorded.click();
+    await d.settle();
+    await d.reply(
+      'GET',
+      '/daily-records',
+      dayView('2026-12-22', [
+        record('a'),
+        record('b', { workId: null, work: null, durationHours: 2 }),
+      ]),
+    );
+    expect(d.url).toBe('/calendar?date=2026-12-22');
+    expect([...d.el.querySelectorAll('.side h3')].map((h) => h.textContent)).toEqual([
+      '實際紀錄',
+      '排定的工作',
+    ]);
+    expect(d.el.querySelector('.totals')!.textContent).toMatch(/3\.5\s*小時\s*2\s*筆/);
+    const items = [...d.el.querySelectorAll('[aria-label=實際紀錄] li')];
+    expect(items.map((i) => !!i.querySelector('a'))).toEqual([true, false]);
+    expect(items[1].textContent).toContain('未關聯工作');
+    expect(d.text).toContain('這天沒有排定工作，已有的實際紀錄仍保留。');
   });
 
   it('UI-02：一天很多項時顯示還有 N 項；明細列出全部', async () => {

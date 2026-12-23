@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { toWorkSummary } from '../daily-record/daily-record.dto';
-import { toTenths } from '../daily-record/daily-record.service';
+import { toTenths, VISIBLE_RECORD } from '../daily-record/daily-record.service';
 import { DailyRecord } from '../entities/daily-record.entity';
 import { PlannedDate, PlannedDateState } from '../entities/planned-date.entity';
 import { Work } from '../entities/work.entity';
@@ -41,20 +41,32 @@ export class CalendarService {
         .select(['r.id', 'r.date', 'r.workId', 'r.durationHours', 'w'])
         .getMany();
 
-      const works = new Map(
-        [...planned, ...records].map((x) => [x.workId, x.work as Work]),
-      );
+      const works = new Map<string, Work>();
+      for (const { work } of [...planned, ...records]) {
+        if (work) works.set(work.id, work);
+      }
       const ordered = [...works.values()].sort(byCreated);
       const plannedKeys = new Set(planned.map((p) => p.date + p.workId));
       // 時數一律以 0.1 小時為單位的整數累加
+      const dayTotal = new Map<string, number>();
+      const dayCount = new Map<string, number>();
+      const dayUnlinked = new Map<string, number>();
       const dayWork = new Map<string, number>();
       const types = new Map<string, number>();
       let total = 0;
-      for (const r of records) {
-        const tenths = toTenths(r.durationHours);
-        addTo(dayWork, r.date + r.workId, tenths);
-        addTo(types, (r.work as Work).workTypeId, tenths);
+      let unlinked = 0;
+      for (const { date, durationHours, work } of records) {
+        const tenths = toTenths(durationHours);
         total += tenths;
+        addTo(dayTotal, date, tenths);
+        addTo(dayCount, date, 1);
+        if (work) {
+          addTo(dayWork, date + work.id, tenths);
+          addTo(types, work.workTypeId, tenths);
+        } else {
+          unlinked += tenths;
+          addTo(dayUnlinked, date, tenths);
+        }
       }
       const dates = [
         ...new Set([...planned, ...records].map((x) => x.date)),
@@ -63,6 +75,7 @@ export class CalendarService {
       return {
         month,
         totalHours: total / 10,
+        unlinkedHours: unlinked / 10,
         works: ordered.map((w) => ({
           ...toWorkSummary(w),
           version: w.version,
@@ -79,7 +92,9 @@ export class CalendarService {
             plannedWorkIds: ordered
               .filter((w) => plannedKeys.has(date + w.id))
               .map((w) => w.id),
-            totalHours: recorded.reduce((n, r) => n + r.tenths, 0) / 10,
+            totalHours: (dayTotal.get(date) ?? 0) / 10,
+            recordCount: dayCount.get(date) ?? 0,
+            unlinkedHours: (dayUnlinked.get(date) ?? 0) / 10,
             recordedWorks: recorded.map(({ workId, tenths }) => ({
               workId,
               hours: tenths / 10,
@@ -96,7 +111,7 @@ export class CalendarService {
   /** 當月紀錄，一筆一列 */
   async exportMonth(month: string): Promise<string> {
     const records = await this.records(this.dataSource.manager, month)
-      .innerJoinAndSelect('w.workType', 't')
+      .leftJoinAndSelect('w.workType', 't')
       .orderBy('r.date', 'ASC')
       .addOrderBy('r.createdAt', 'ASC')
       .addOrderBy('r.id', 'ASC')
@@ -105,8 +120,8 @@ export class CalendarService {
       ['日期', '工作', '工作類型', '時數', '工作內容'],
       ...records.map((r) => [
         r.date,
-        r.work!.title,
-        r.work!.workType!.name,
+        r.work?.title ?? '未關聯工作',
+        r.work?.workType?.name ?? '',
         Number(r.durationHours),
         r.content,
       ]),
@@ -117,8 +132,8 @@ export class CalendarService {
     return em
       .getRepository(DailyRecord)
       .createQueryBuilder('r')
-      .innerJoinAndSelect('r.work', 'w')
+      .leftJoinAndSelect('r.work', 'w')
       .where('r.date BETWEEN :from AND :to', monthRange(month))
-      .andWhere('w.deletedAt IS NULL');
+      .andWhere(VISIBLE_RECORD);
   }
 }

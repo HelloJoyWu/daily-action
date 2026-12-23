@@ -107,7 +107,7 @@ describe('DailyPage', () => {
     expect(d.url).toBe('/daily?date=2026-11-30');
   });
 
-  it('選單：當天有排的在最前面且不重複；只排一項時直接選好', async () => {
+  it('選單：預設不關聯；當天有排的在最前面且不重複，只排一項也不自動選', async () => {
     await open(dayView(TODAY, [], [summary('w2')]));
     const groups = [...d.el.querySelectorAll('#new-workId optgroup')].map((g) => [
       g.getAttribute('label'),
@@ -118,24 +118,78 @@ describe('DailyPage', () => {
       ['其他進行中的工作', 'w1'],
       ['已完成的工作', 'w3'],
     ]);
-    expect(field('#new-workId').value).toBe('w2');
+    expect(field('#new-workId').value).toBe('');
+    expect(field<HTMLSelectElement>('#new-workId').selectedOptions[0].text).toBe('不關聯工作');
+    expect(d.text).toContain('關聯工作（選填）');
   });
 
-  it('從工作內容頁帶入工作；工作不存在時不選', async () => {
+  it('從工作內容頁帶入工作', async () => {
     await open(dayView(TODAY, [], [summary('w2')]), '/daily?work=w3');
     expect(field('#new-workId').value).toBe('w3');
   });
 
-  it('網址帶入不存在的工作時清掉', async () => {
+  it('網址帶入不存在的工作時清掉並說明，不會默默存成未關聯', async () => {
     await open(dayView(TODAY), '/daily?work=gone');
     expect(field('#new-workId').value).toBe('');
+    expect(d.alerts).toEqual([expect.stringContaining('已經被刪除')]);
+    await set('#new-workId', 'w1', 'change');
+    expect(d.alerts).toEqual([]);
+  });
+
+  it('工作清單載入前，已帶入的工作不會顯示成不關聯', async () => {
+    await d.open('/daily?work=w1');
+    await replyDay(dayView(TODAY));
+    const selected = () => field<HTMLSelectElement>('#new-workId').selectedOptions[0].text;
+    expect(selected()).toBe('（已選的工作）');
+    await replyChoices();
+    expect(selected()).toBe('工作 w1');
+  });
+
+  it('REC-01：沒有任何工作，不選工作也能新增', async () => {
+    await d.open('/daily');
+    await replyDay(dayView(TODAY));
+    await replyChoices([]);
+    await set('#new-hours', '1');
+    await set('#new-content', '開會');
+    await d.click('新增紀錄');
+    const unlinked = record('x', { workId: null, work: null });
+    const req = await d.reply('POST', '/daily-records', unlinked);
+    expect(req.body).toEqual({
+      workId: null,
+      date: TODAY,
+      durationHours: 1,
+      content: '開會',
+    });
+    await replyDay(dayView(TODAY, [unlinked]));
+    expect(field('.list li').textContent).toContain('未關聯工作');
+    expect(d.el.querySelector('.list a')).toBeNull();
+  });
+
+  it.each([
+    ['建立關聯', null, 'w2', 'w2'],
+    ['解除關聯', 'w1', '', null],
+  ])('API-02：%s只改工作', async (_, before, choice, after) => {
+    const original = record('a', { workId: before, work: before ? summary(before) : null });
+    await open(dayView(TODAY, [original]));
+    await d.click(`修改 ${before ? '工作 w1' : '未關聯工作'} 1.5 小時`);
+    expect(field('#edit-a-workId').value).toBe(before ?? '');
+    await set('#edit-a-workId', choice, 'change');
+    await d.click('儲存');
+    const req = await d.reply('PATCH', '/daily-records/a', record('a'));
+    expect(req.body).toEqual({
+      version: 1,
+      workId: after,
+      date: TODAY,
+      durationHours: 1.5,
+      content: '內容 a',
+    });
+    await replyDay(dayView(TODAY));
   });
 
   it('空白送出：逐欄說明，不發出請求', async () => {
     await open();
     await d.click('新增紀錄');
-    expect(d.alerts).toHaveLength(3);
-    expect(d.alerts[0]).toBe('請選擇工作。');
+    expect(d.alerts).toEqual([expect.stringContaining('0.1～24'), '請寫下做了什麼。']);
   });
 
   it('新增：送出後清空時數與內容、保留工作，並更新當日', async () => {
@@ -172,14 +226,14 @@ describe('DailyPage', () => {
     expect(d.text).toContain('已填 20.5 小時');
   });
 
-  it('工作剛被刪除：請使用者重選，內容保留', async () => {
+  it('工作剛被刪除：說明後才能改選或存成未關聯，內容保留', async () => {
     await open();
     await fill();
     await d.click('新增紀錄');
     await d.fail('POST', '/daily-records', 'WORK_NOT_FOUND', 404);
     await replyDay(dayView(TODAY));
     await replyChoices([work('w1')]);
-    expect(d.alerts).toEqual(['這項工作已經被刪除，請重新選擇。']);
+    expect(d.alerts).toEqual(['這項工作已經被刪除。請改選別的工作，或直接儲存成不關聯工作。']);
     expect(field('#new-workId').value).toBe('');
     expect(field('#new-content').value).toBe('改料號');
   });

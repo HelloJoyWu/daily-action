@@ -119,7 +119,8 @@ export interface SaveScheduleInput {
 }
 
 export interface DailyRecordInput {
-  workId: string;
+  /** null 代表未關聯工作 */
+  workId: string | null;
   date: string;
   /** 0.1～24，小數 1 位 */
   durationHours: number;
@@ -139,7 +140,7 @@ export interface DayView {
   date: string;
   totalHours: number;
   remainingHours: number;
-  items: (DailyRecord & { work: WorkSummary })[];
+  items: (DailyRecord & { work: WorkSummary | null })[];
   /** 當天有有效排程的工作 */
   plannedWorks: WorkSummary[];
 }
@@ -154,12 +155,16 @@ export interface CalendarDay {
   /** 當天有有效排程的工作；與 recordedWorks 互不推算 */
   plannedWorkIds: string[];
   totalHours: number;
+  recordCount: number;
+  /** 未關聯工作的時數，已包含在 totalHours */
+  unlinkedHours: number;
   recordedWorks: { workId: string; hours: number }[];
 }
 
 export interface CalendarMonth {
   month: string;
   totalHours: number;
+  unlinkedHours: number;
   works: (WorkSummary & { version: number })[];
   /** 只列有排程或有紀錄的日期 */
   days: CalendarDay[];

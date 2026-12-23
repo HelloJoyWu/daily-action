@@ -5,6 +5,7 @@ const MAX_CONTENT_LENGTH = 16000;
 
 /** 表單上的原始輸入；時數保留文字，才能分辨「沒填」和「填錯」 */
 export interface RecordValue {
+  /** 空字串代表不關聯工作 */
   workId: string;
   date: string;
   hours: string;
@@ -14,7 +15,12 @@ export interface RecordValue {
 export type RecordErrors = Partial<Record<keyof RecordValue, string>>;
 
 export function fromRecord(r: DailyRecord): RecordValue {
-  return { workId: r.workId, date: r.date, hours: String(r.durationHours), content: r.content };
+  return {
+    workId: r.workId ?? '',
+    date: r.date,
+    hours: String(r.durationHours),
+    content: r.content,
+  };
 }
 
 /** 中文輸入法常打出全形數字與句點 */
@@ -22,7 +28,6 @@ const normalizeHours = (hours: string) => hours.normalize('NFKC').replace('。',
 
 export function validateRecord(value: RecordValue, today: string): RecordErrors {
   const errors: RecordErrors = {};
-  if (!value.workId) errors.workId = '請選擇工作。';
   if (!isValidDate(value.date)) errors.date = '請填日期。';
   else if (value.date > today) errors.date = '不能填未來的日期。';
   const hours = normalizeHours(value.hours);
@@ -39,7 +44,7 @@ export function validateRecord(value: RecordValue, today: string): RecordErrors 
 
 export function toRecordInput(value: RecordValue): DailyRecordInput {
   return {
-    workId: value.workId,
+    workId: value.workId || null,
     date: value.date,
     durationHours: Number(normalizeHours(value.hours)),
     content: value.content.trim(),

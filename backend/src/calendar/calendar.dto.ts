@@ -19,13 +19,18 @@ export interface CalendarDay {
   /** 當天有有效排程的工作；與 recordedWorks 互不推算 */
   plannedWorkIds: string[];
   totalHours: number;
-  /** 同工作同日的多筆紀錄合併計算 */
+  /** 可見紀錄的筆數，不是工作數 */
+  recordCount: number;
+  /** 未關聯工作的時數，已包含在 totalHours */
+  unlinkedHours: number;
+  /** 不含未關聯的紀錄；同工作同日的多筆紀錄合併計算 */
   recordedWorks: { workId: string; hours: number }[];
 }
 
 export interface CalendarResponse {
   month: string;
   totalHours: number;
+  unlinkedHours: number;
   /** version 供畫面調整排程時使用 */
   works: (WorkSummary & { version: number })[];
   /** 只列有排程或有紀錄的日期 */

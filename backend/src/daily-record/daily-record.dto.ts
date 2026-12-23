@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsUUID, ValidateBy } from 'class-validator';
+import { IsOptional, IsUUID, ValidateBy } from 'class-validator';
 import type { Page } from '../common/pagination';
 import { IfProvided, IsBusinessDate, IsText, Trim } from '../common/validation';
 import { DailyRecord } from '../entities/daily-record.entity';
@@ -36,9 +36,11 @@ export class DayQueryDto {
 }
 
 export class CreateDailyRecordDto {
+  /** 未提供或 null 代表未關聯工作 */
+  @IsOptional()
   @LowerCase()
   @IsUUID()
-  workId!: string;
+  workId?: string | null;
 
   @IsBusinessDate()
   date!: string;
@@ -52,10 +54,11 @@ export class CreateDailyRecordDto {
 }
 
 export class UpdateDailyRecordDto extends VersionDto {
-  @IfProvided()
+  /** 未提供代表不變，null 代表解除關聯 */
+  @IsOptional()
   @LowerCase()
   @IsUUID()
-  workId?: string;
+  workId?: string | null;
 
   @IfProvided()
   @IsBusinessDate()
@@ -73,7 +76,7 @@ export class UpdateDailyRecordDto extends VersionDto {
 
 export interface DailyRecordResponse {
   id: string;
-  workId: string;
+  workId: string | null;
   date: string;
   durationHours: number;
   content: string;
@@ -93,7 +96,7 @@ export interface DayResponse {
   date: string;
   totalHours: number;
   remainingHours: number;
-  items: (DailyRecordResponse & { work: WorkSummary })[];
+  items: (DailyRecordResponse & { work: WorkSummary | null })[];
   /** 當天有有效排程的工作，供畫面優先列出；不限制可填的工作 */
   plannedWorks: WorkSummary[];
 }

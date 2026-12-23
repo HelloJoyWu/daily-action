@@ -120,6 +120,7 @@ describe('月曆', () => {
     expect(c).toEqual({
       month: '2026-10',
       totalHours: 0,
+      unlinkedHours: 0,
       works: [
         {
           id,
@@ -133,6 +134,8 @@ describe('月曆', () => {
         date,
         plannedWorkIds: [id],
         totalHours: 0,
+        recordCount: 0,
+        unlinkedHours: 0,
         recordedWorks: [],
       })),
       typeHours: [],
@@ -175,6 +178,8 @@ describe('月曆', () => {
         date: '2026-10-22',
         plannedWorkIds: [kept],
         totalHours: 2,
+        recordCount: 1,
+        unlinkedHours: 0,
         recordedWorks: [{ workId: kept, hours: 2 }],
       },
     ]);
@@ -214,6 +219,7 @@ describe('月曆', () => {
     expect(await calendar(m)).toEqual({
       month: m,
       totalHours: 0,
+      unlinkedHours: 0,
       works: [],
       days: [],
       typeHours: [],
@@ -247,6 +253,8 @@ describe('月曆', () => {
         date: '2026-10-22',
         plannedWorkIds: [a],
         totalHours: 1,
+        recordCount: 1,
+        unlinkedHours: 0,
         recordedWorks: [{ workId: b, hours: 1 }],
       },
     ]);

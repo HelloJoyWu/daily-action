@@ -25,12 +25,13 @@ export class DailyRecord {
   @PrimaryColumn({ type: 'char', length: 36 })
   id!: string;
 
-  @Column({ name: 'work_id', type: 'char', length: 36 })
-  workId!: string;
+  /** null 代表未關聯工作（CR-02）；與「所屬工作已刪除」不同，後者仍保留 id */
+  @Column({ name: 'work_id', type: 'char', length: 36, nullable: true })
+  workId!: string | null;
 
   @ManyToOne(() => Work, (w) => w.dailyRecords, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'work_id' })
-  work?: Work;
+  work?: Work | null;
 
   @Column({ type: 'date' })
   date!: string;

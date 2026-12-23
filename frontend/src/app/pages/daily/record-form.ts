@@ -3,6 +3,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  computed,
   inject,
   input,
   model,
@@ -39,6 +40,12 @@ export class RecordForm {
   readonly value = model.required<RecordValue>();
   readonly errors = model.required<RecordErrors>();
   readonly save = output<DailyRecordInput>();
+
+  /** 已選的工作不在選單裡 */
+  protected readonly unlisted = computed(() => {
+    const id = this.value().workId;
+    return !!id && !this.groups().some((g) => g.works.some((w) => w.id === id));
+  });
 
   protected set(field: keyof RecordValue, event: Event): void {
     const value = (event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement)

@@ -166,12 +166,12 @@ export class CalendarPage implements OnInit {
     };
   }
 
-  protected cellLabel(cell: CalendarCell, count: number, hours = 0): string {
+  protected cellLabel(cell: CalendarCell, count: number, day?: CalendarDay): string {
     return [
       cell.label,
       cell.today && '今天',
       count && `排 ${count} 項`,
-      hours && `已填 ${hours} 小時`,
+      day?.recordCount && `已記錄 ${day.totalHours} 小時，${day.recordCount} 筆`,
     ]
       .filter(Boolean)
       .join('，');

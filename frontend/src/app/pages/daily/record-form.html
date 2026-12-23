@@ -1,6 +1,6 @@
 <form novalidate (submit)="submit($event)">
   <div class="stack workId">
-    <label [for]="prefix() + '-workId'">工作</label>
+    <label [for]="prefix() + '-workId'">關聯工作（選填）</label>
     <select
       [id]="prefix() + '-workId'"
       class="field"
@@ -8,7 +8,11 @@
       [attr.aria-describedby]="errors().workId ? prefix() + '-workId-error' : null"
       (change)="set('workId', $event)"
     >
-      <option value="" disabled [selected]="!value().workId">請選擇</option>
+      <option value="" [selected]="!value().workId">不關聯工作</option>
+      @if (unlisted()) {
+        <!-- 選單還沒載入或載入失敗時，不可讓畫面看起來像沒有關聯 -->
+        <option [value]="value().workId" selected>（已選的工作）</option>
+      }
       @for (g of groups(); track g.label) {
         @if (g.works.length) {
           <optgroup [label]="g.label">
