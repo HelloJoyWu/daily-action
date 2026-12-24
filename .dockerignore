@@ -9,5 +9,6 @@ docs
 data
 deploy/.env
 deploy/users
+deploy/accounts
 deploy/backups
 Claude outputs

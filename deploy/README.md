@@ -1,25 +1,23 @@
-# 免費部署：Oracle 免費主機＋Tailscale
+# 部署到雲端主機：給朋友一個網址
 
-讓不同網路的朋友使用，自己的電腦可以關機，不需要買網域。每個人有獨立的系統與資料庫，互相看不到資料。
+朋友打開網址，輸入使用者代碼與密碼就能用，不用安裝任何東西。你的電腦可以關機，也不需要買網域。每個人有獨立的系統與資料庫，互相看不到資料。
 
 ```text
-朋友的裝置（Tailscale）→ 這個人專屬的入口 → 這個人的系統 → 這個人的資料庫
+朋友的瀏覽器 → 公開網址（Tailscale Funnel）→ 登入關卡 → 這個人的系統 → 這個人的資料庫
 ```
 
-系統本身沒有登入功能，**能不能進來由 Tailscale 的分享決定**：在後台把 `worklog-joy` 分享給誰，誰才連得到，而且只連得到這一台。主機不對外開放任何網站連接埠。
+主機不對外開放任何網站連接埠。公開網址只接到登入關卡（`gate/`），沒登入就碰不到系統與資料。
 
-以下以使用者 `joy` 為例。機器名稱會出現在公開的憑證紀錄裡，不要用真實全名。
+以下以使用者代碼 `joy` 為例。代碼可以取好記的，由密碼保護。
 
-## 1. 開 Oracle 免費主機
+## 1. 開主機
 
-1. 註冊 Oracle Cloud。主要地區（Home Region）選定後，免費主機只能開在那裡，請選離你近的。
-2. 建立主機（Compute instance），只選標示 **Always Free** 的項目：
-   - Image：Ubuntu 24.04
-   - Shape：VM.Standard.A1.Flex（Arm），1 OCPU、6 GB 記憶體就夠
-   - 開機磁碟用預設大小
-   - 下載 SSH 金鑰並收好
-3. 出現 `Out of host capacity` 代表目前沒有空位，換一個 Availability Domain 或晚點再試。
-4. 不需要另外開放連接埠，只留 SSH。
+需要 Ubuntu 24.04、2 GB 記憶體。1 GB 主機在上面建置時記憶體會很吃緊。
+
+- **AWS Lightsail**（付費）：地區選 Tokyo，映像選 OS Only 的 Ubuntu 24.04，方案選 2 GB。建立後到 Networking 刪掉 HTTP（80）規則，只留 SSH。
+- **Oracle Always Free**（免費，常常沒有空位）：Shape 選 VM.Standard.A1.Flex，1 OCPU、6 GB。出現 `Out of host capacity` 代表目前沒有空位。
+
+下載的 SSH 金鑰請收好，不要放進專案。
 
 ## 2. 安裝
 
@@ -28,46 +26,56 @@
 ```bash
 cd daily-action/deploy
 ./worklog init
-./worklog add joy
 ```
 
-這時外面還連不進來。密碼會自動產生，存在 `deploy/.env` 與 `deploy/users/`，不進 Git。
+這時外面還連不進來。系統用的密碼會自動產生，存在 `deploy/.env` 與 `deploy/users/`，不進 Git。
 
-## 3. 接上 Tailscale
+## 3. 接上公開網址
 
 1. 註冊 Tailscale，方案選免費的 Personal（限非商業用途）。
 2. 後台 DNS 頁面：開啟 MagicDNS 與 HTTPS Certificates。
-3. 後台 Settings → Keys：產生 auth key，勾選 **Reusable**，不要勾 Ephemeral，不要加 Tag。
-4. 填進主機的 `deploy/.env` 的 `TS_AUTHKEY=`，再執行：
+3. 後台 Access controls：確認政策檔的 `nodeAttrs` 有下面這一項，沒有就加上，否則網址不會公開。
+
+```json
+"nodeAttrs": [{ "target": ["autogroup:member"], "attr": ["funnel"] }]
+```
+
+4. 後台 Settings → Keys：產生 auth key，不要勾 Ephemeral，不要加 Tag。
+5. 填進主機的 `deploy/.env` 的 `TS_AUTHKEY=`，再執行：
 
 ```bash
 ./worklog init
-./worklog list      # 系統與連線都應為 running/healthy
+./worklog list      # 顯示網址；登入關卡與公開網址都應為 running/healthy
 ```
 
-5. 後台 Machines 會出現 `worklog-joy`。在它的選單選 **Disable key expiry**，否則一段時間後會斷線。
+6. 後台 Machines 會出現 `worklog`。在它的選單選 **Disable key expiry**，否則一段時間後會斷線。
 
-金鑰會過期，但已經連上的人不受影響。之後要新增朋友時，再換一把新的填進去，不要清空這一行。
+## 4. 新增朋友
 
-## 4. 分享給朋友
+```bash
+./worklog add joy
+```
 
-1. 在 Machines 的 `worklog-joy` 選 **Share**，產生單次使用的邀請連結傳給這個朋友。**不要用可重複使用的連結。**
-2. 朋友在自己的裝置安裝 Tailscale、註冊自己的帳號、打開邀請連結接受。
-3. 朋友打開 `https://worklog-joy.<你的 tailnet 名稱>.ts.net`。第一次開啟要等憑證產生，可能較慢。
+會顯示網址、代碼、密碼，傳給朋友就好。密碼只顯示這一次，主機只存雜湊。你自己也用同樣的方式建一個。
 
-你自己的裝置也裝上 Tailscale 並登入，就能用同樣的方式開自己的那一份。
+第一次開網址要等憑證與網址生效，官方說明最多約 10 分鐘。
 
 ## 5. 給朋友之前先檢查
 
-- [ ] 關掉 Tailscale 後，網址打不開。
-- [ ] 朋友的 Tailscale 只看得到自己那一台，看不到別人的。
-- [ ] 後台沒有開啟 Funnel（那會公開到網際網路）。
+用沒有安裝 Tailscale 的手機，關掉 Wi-Fi 測試：
 
-不給某個人用了：在 `worklog-joy` 的 Share 設定移除他。
+- [ ] 打開網址，出現登入頁。
+- [ ] 密碼輸入錯誤，進不去。
+- [ ] 用正確的密碼可以登入、填一筆紀錄、登出。
+- [ ] 用另一個人的代碼登入，看不到剛才那筆紀錄。
 
-## 新增朋友
+## 登入的規則
 
-`./worklog add <名稱>`，再做第 3 步的 5 與第 4 步。
+- 登入後 30 天沒使用才需要重新登入。
+- 同一個代碼連續輸錯 5 次會暫時鎖住，從 1 分鐘開始，再錯會加長，最多 15 分鐘。已經登入的裝置不受影響。
+- **忘記密碼或密碼外流**：`./worklog password joy`。舊密碼與所有裝置的登入立刻失效。
+- **不給某個人用了**：`./worklog disable joy`。立刻無法使用，資料保留；要恢復時執行 `./worklog password joy`。
+- 朋友目前不能自己改密碼，要由你更換。
 
 ## 把自己電腦上的資料搬過去
 
@@ -79,9 +87,9 @@ cd daily-action/deploy
 
 舊版的資料會自動升級。搬完後只用其中一邊，兩邊不會同步。
 
-## 備份：免費主機一定要做
+## 備份
 
-**Oracle 會收回長期閒置的免費主機**：連續 7 天 CPU、網路、記憶體用量都低於 20% 就可能被收回。這個系統很輕，很可能符合條件，請當成主機隨時會消失。
+請當成主機隨時會消失。用 Oracle 免費主機時尤其重要：連續 7 天 CPU、網路、記憶體用量都低於 20% 就可能被收回，這個系統很輕，很可能符合條件。
 
 - 主機每 24 小時自動備份，放在 `deploy/backups/`，每人保留最近 30 份。
 - **至少每週在自己的電腦執行一次**，把備份抓回來：
@@ -92,15 +100,17 @@ scp -r ubuntu@主機IP:daily-action/deploy/backups ./worklog-backups
 
 - `./worklog list` 會顯示最近一次備份，超過 26 小時沒有備份會提醒。
 
-還原：`./worklog restore joy backups/worklog_joy/<檔名>`。會要求輸入名稱確認，並先備份目前的資料。
+還原：`./worklog restore joy backups/worklog_joy/<檔名>`。會要求輸入代碼確認，並先備份目前的資料。
 
-主機被收回時：開一台新的，重做第 2～4 步，再用抓回來的備份還原。朋友要重新接受一次分享。
+主機不見時：開一台新的，重做第 2～4 步，再用抓回來的備份還原。備份不含密碼，要把新密碼（網址可能也不同）再傳給朋友。
 
 ## 更新版本
 
-在主機更新專案檔案後執行 `./worklog update`。會先備份，任何一份備份失敗就停止，不更新。
+在主機更新專案檔案後執行 `./worklog update`。會先備份，任何一份備份失敗就停止，不更新。主機本身的安全性更新要另外做：`sudo apt update && sudo apt upgrade`。
 
 ## 你要知道的事
 
 - 你是主機管理者，技術上看得到每個朋友的資料，請先告訴他們。
+- 網址是公開的，任何人都打得開登入頁，所以密碼不要和別的網站共用，也不要貼在群組裡。
+- Tailscale Funnel 目前是測試版，而且有不能調整的流量上限。
 - 日期一律以台灣時間計算，朋友在其他時區時，「今天」仍是台灣的今天。

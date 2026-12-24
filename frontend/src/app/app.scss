@@ -51,6 +51,25 @@ nav {
   }
 }
 
+.account {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 15px;
+
+  button {
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+    color: var(--green);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
+
 @media (max-width: 480px) {
   nav {
     margin-inline: -8px;

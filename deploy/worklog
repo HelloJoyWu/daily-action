@@ -4,31 +4,55 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 die() { echo "錯誤：$*" >&2; exit 1; }
-shared() { docker compose --env-file .env -f compose.yml "$@"; }
-app() {
-  local n=$1 profile=(); shift
-  if grep -q '^TS_AUTHKEY=.' .env; then profile=(--profile tailscale); fi
-  docker compose -p "worklog-$n" --env-file .env --env-file "users/$n.env" -f app.yml ${profile[@]+"${profile[@]}"} "$@"
-}
+GATE_USER="$(id -u):$(id -g)"; export GATE_USER
+online() { grep -q '^TS_AUTHKEY=.' .env; }
+shared() { docker compose --env-file .env -f compose.yml --profile tailscale "$@"; }
+app() { local n=$1; shift; docker compose -p "worklog-$n" --env-file "users/$n.env" -f app.yml "$@"; }
 sql() { shared exec -T db sh -c 'MYSQL_PWD=$MARIADB_ROOT_PASSWORD exec mariadb -uroot "$@"' sh "$@"; }
 secret() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 users() { local f; for f in users/*.env; do [ -e "$f" ] && basename "$f" .env; done; return 0; }
 need_init() { [ -f .env ] || die "請先執行 ./worklog init"; }
 need_user() { need_init; [[ ${1:-} =~ ^[a-z][a-z0-9]{0,19}$ && -f users/$1.env ]] || die "找不到使用者：${1:-（未指定）}"; }
 build() { docker build -f Dockerfile -t worklog-app ..; }
-start_shared() { shared up -d --wait db backup; }
-start_app() {
-  app "$1" up -d --wait app
-  if ! grep -q '^TS_AUTHKEY=.' .env; then echo "尚未設定 TS_AUTHKEY，外面還連不到 $1。"; return; fi
-  app "$1" up -d --wait || die "$1 的 Tailscale 沒有連上。請確認 deploy/.env 的 TS_AUTHKEY 還有效，再執行 ./worklog init"
+start_shared() {
+  shared up -d --wait db backup gate
+  # 關卡的程式是掛載進去的，重新啟動才會用到新版
+  shared restart gate >/dev/null
+  shared up -d --wait gate
+  if ! online; then echo "尚未設定 TS_AUTHKEY，外面還連不進來。"; return; fi
+  shared up -d --wait tailscale || die "Tailscale 沒有連上。請確認 deploy/.env 的 TS_AUTHKEY 還有效，再執行 ./worklog init"
 }
+start_app() { app "$1" up -d --wait app; }
+url() {
+  local name=
+  if online; then name=$(shared exec -T tailscale tailscale status --json 2>/dev/null | grep -m1 '"DNSName"' | sed 's/.*: *"\(.*\)\.".*/\1/' || true); fi
+  if [ -n "$name" ]; then echo "https://$name"; else echo "（尚未接上 Tailscale）"; fi
+}
+# 只存密碼雜湊。先寫暫存檔再改名，關卡不會讀到寫一半的內容
+save_password() {
+  local n=$1 hash
+  hash=$(printf %s "$2" | shared exec -T gate node /gate/password.mjs)
+  [[ $hash =~ ^[0-9a-f]{32}:[0-9a-f]{64}$ ]] || die "密碼沒有設定成功"
+  (umask 077; printf '%s\n' "$hash" >"accounts/.$n.tmp")
+  mv "accounts/.$n.tmp" "accounts/$n"
+}
+# 16 個字，去掉容易看錯的 0、1、i、l、o
+random_password() {
+  local p
+  p=$(od -An -N64 -tu1 /dev/urandom | tr -s ' \n' '\n\n' | awk 'BEGIN{c="abcdefghjkmnpqrstuvwxyz23456789"} $1!="" && $1<248 && n<16 {printf "%s%s",(n&&n%4==0?"-":""),substr(c,$1%31+1,1);n++}')
+  [ ${#p} -eq 19 ] || die "產生密碼失敗，請再試一次"
+  echo "$p"
+}
+show_login() { printf '\n把這三項傳給 %s：\n  網址：%s\n  使用者代碼：%s\n  密碼：%s\n密碼只顯示這一次。忘記時執行 ./worklog password %s\n' "$1" "$(url)" "$1" "$2" "$1"; }
 
 cmd_init() {
   umask 077
-  mkdir -p users backups
+  mkdir -p users backups accounts
   if [ ! -f .env ]; then
     printf 'DB_ROOT_PASSWORD=%s\n# Tailscale 的 auth key；填好後再執行一次 ./worklog init\nTS_AUTHKEY=\n' "$(secret)" >.env
   fi
+  # 登入憑證的簽章金鑰。換掉它，所有人都要重新登入
+  if ! grep -q '^GATE_SECRET=.' .env; then printf 'GATE_SECRET=%s\n' "$(secret)" >>.env; fi
   build
   start_shared
   local n; for n in $(users); do start_app "$n"; done
@@ -38,7 +62,7 @@ cmd_init() {
 cmd_add() {
   need_init
   local n=${1:-} db pw
-  [[ $n =~ ^[a-z][a-z0-9]{0,19}$ ]] || die "名稱只能用小寫英文與數字，以英文開頭，最多 20 個字"
+  [[ $n =~ ^[a-z][a-z0-9]{0,19}$ ]] || die "代碼只能用小寫英文與數字，以英文開頭，最多 20 個字"
   [ ! -e "users/$n.env" ] || die "$n 已經存在"
   db=worklog_$n
   [ -z "$(sql -N -e "SHOW DATABASES LIKE 'worklog\_$n'")" ] || die "資料庫 $db 已經存在，為避免覆蓋資料已停止"
@@ -53,8 +77,29 @@ SQL
   app "$n" up -d --wait app
   import_holidays "$n"
   cmd_backup "$n"
-  start_app "$n"
-  echo "$n 已建立。連上 Tailscale 後，在後台把機器 worklog-$n 分享給這個人。"
+  pw=$(random_password)
+  save_password "$n" "$pw"
+  echo "$n 已建立。"
+  show_login "$n" "$pw"
+}
+
+cmd_password() {
+  local n=${1:-} pw
+  need_user "$n"
+  echo "設定 $n 的新密碼，至少 10 個字。直接按 Enter 會自動產生。"
+  read -r -s -p "新密碼：" pw; echo
+  if [ -z "$pw" ]; then pw=$(random_password); fi
+  [ ${#pw} -ge 10 ] || die "密碼至少要 10 個字，沒有變更"
+  save_password "$n" "$pw"
+  echo "已更換，$n 之前的登入全部失效。"
+  show_login "$n" "$pw"
+}
+
+cmd_disable() {
+  local n=${1:-}
+  need_user "$n"
+  rm -f "accounts/$n"
+  echo "$n 已停用，立刻無法使用。資料都還在；要恢復時執行 ./worklog password $n"
 }
 
 import_holidays() {
@@ -66,18 +111,22 @@ import_holidays() {
 
 cmd_holidays() { need_init; local n; for n in $(users); do echo "== $n"; import_holidays "$n"; done; }
 
-state() {
-  local c; c=$(app "$1" ps -aq "$2" 2>/dev/null || true)
+state() { container_state "$(app "$1" ps -aq app 2>/dev/null || true)"; }
+shared_state() { container_state "$(shared ps -aq "$1" 2>/dev/null || true)"; }
+container_state() {
+  local c=$1
   if [ -n "$c" ]; then docker inspect -f '{{.State.Status}}/{{.State.Health.Status}}' "$c"; else echo 未啟動; fi
 }
 
 cmd_list() {
   need_init
   local n last
+  echo "網址：$(url)"
+  echo "登入關卡：$(shared_state gate)　公開網址：$(shared_state tailscale)"
   for n in $(users); do
     last=$(ls -1t "backups/worklog_$n"/*.sql.gz 2>/dev/null | head -1 || true)
     if [ -z "$(find "backups/worklog_$n" -name '*.sql.gz' -mmin -1560 2>/dev/null)" ]; then last="$(basename "${last:-沒有}")（超過 26 小時沒有備份！）"; fi
-    echo "$n　系統：$(state "$n" app)　連線：$(state "$n" tailscale)　最近備份：$(basename "${last:-沒有}")"
+    echo "$n　系統：$(state "$n")　登入：$([ -s "accounts/$n" ] && echo 可以 || echo 已停用)　最近備份：$(basename "${last:-沒有}")"
   done
 }
 
@@ -115,16 +164,18 @@ cmd_restore() {
 
 case ${1:-} in
   init | list | update | holidays) "cmd_$1" ;;
-  add | backup) c=$1; shift; "cmd_$c" "${1:-}" ;;
+  add | backup | password | disable) c=$1; shift; "cmd_$c" "${1:-}" ;;
   restore) shift; cmd_restore "${1:-}" "${2:-}" ;;
   *)
     cat <<'HELP'
 用法：./worklog <指令>
   init                     第一次安裝；填好 TS_AUTHKEY 後再執行一次
-  add <名稱>               新增一個人（獨立的系統與資料庫）
-  list                     看每個人的狀態與最近備份
-  backup [名稱]            立即備份
-  restore <名稱> <備份檔>  用備份取代目前的資料
+  add <代碼>               新增一個人（獨立的系統與資料庫），並產生密碼
+  password <代碼>          換密碼（忘記密碼、密碼外流、恢復已停用的人）
+  disable <代碼>           停用，立刻無法登入，資料保留
+  list                     看網址、每個人的狀態與最近備份
+  backup [代碼]            立即備份
+  restore <代碼> <備份檔>  用備份取代目前的資料
   holidays                 替所有人匯入 data/holidays 的假日 CSV
   update                   備份、重新建置並更新所有人
 HELP

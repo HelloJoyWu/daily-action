@@ -1,5 +1,5 @@
-# 所有人共用的部分：資料庫、每日備份。每個人的系統見 app.yml。
-# 沒有任何 ports：主機不對外開放連接埠，只能經由每個人的 Tailscale 進來。
+# 所有人共用的部分：資料庫、每日備份、登入關卡、公開網址。每個人的系統見 app.yml。
+# 沒有任何 ports：主機不對外開放連接埠，網址由 Tailscale Funnel 提供，且只接到登入關卡。
 name: worklog
 services:
   db:
@@ -34,9 +34,59 @@ services:
       - ./backup.sh:/backup.sh:ro
       - ./backups:/backups
 
+  gate:
+    image: node:24-slim
+    init: true
+    restart: unless-stopped
+    # 帳號檔只有建立它的主機使用者讀得到，所以用同一個身分執行
+    user: ${GATE_USER:?請用 ./worklog 執行}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      GATE_SECRET: ${GATE_SECRET:?請先執行 ./worklog init}
+    command: ["node", "/gate/gate.mjs"]
+    volumes:
+      - ./gate:/gate:ro
+      - ./accounts:/accounts:ro
+    networks: [default, entry]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/gate/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # 公開網址。只連得到登入關卡，連不到任何人的系統與資料庫。
+  tailscale:
+    image: tailscale/tailscale:latest
+    restart: unless-stopped
+    profiles: [tailscale]
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      # 登入過就沿用存下的身分，重啟時不需要金鑰
+      TS_AUTH_ONCE: "true"
+      TS_HOSTNAME: worklog
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_ENABLE_HEALTH_CHECK: "true"
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+    volumes:
+      - tailscale:/var/lib/tailscale
+      - ./tailscale:/config:ro
+    networks: [entry]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9002/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
 networks:
   default:
     name: worklog
+  entry:
 
 volumes:
   db:
+  tailscale:

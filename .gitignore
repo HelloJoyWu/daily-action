@@ -14,4 +14,5 @@ data/holidays/*.csv
 # 部署主機上的密碼與備份
 deploy/.env
 deploy/users/
+deploy/accounts/
 deploy/backups/

@@ -13,6 +13,12 @@
     <span class="today">
       今天 <time [attr.datetime]="today()">{{ today() }}</time> {{ weekday() }}
     </span>
+    @if (user) {
+      <form class="account" method="post" action="/logout">
+        <span>{{ user }}</span>
+        <button type="submit">登出</button>
+      </form>
+    }
   </div>
 </header>
 
