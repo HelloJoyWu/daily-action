@@ -1,0 +1,16 @@
+
+> worklog-frontend@0.0.0 build
+> ng build
+
+❯ Building...
+✔ Building...
+Initial chunk files | Names         |  Raw size | Estimated transfer size
+main-4OFX6ISP.js    | main          | 393.51 kB |                98.40 kB
+styles-WQDJHTQR.css | styles        |   3.02 kB |               961 bytes
+
+                    | Initial total | 396.53 kB |                99.36 kB
+
+Application bundle generation complete. [2.079 seconds] - 2026-12-24T09:43:25.904Z
+
+Output location: /Users/hitrustmc/Desktop/project/9a/daily-action/frontend/dist/frontend
+

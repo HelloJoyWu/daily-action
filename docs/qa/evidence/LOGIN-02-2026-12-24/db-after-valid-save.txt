@@ -1,0 +1,6 @@
+SELECT 'amy' AS account,COUNT(*) AS records FROM login02_amy_test.daily_record UNION ALL SELECT 'ben',COUNT(*) FROM login02_ben_test.daily_record; SELECT content,duration_hour FROM login02_ben_test.daily_record;
+account	records
+amy	0
+ben	1
+content	duration_hour
+LOGIN02-B-重新載入後合法新增	0.5

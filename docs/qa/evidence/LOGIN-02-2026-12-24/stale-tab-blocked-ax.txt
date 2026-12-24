@@ -1,0 +1,51 @@
+Browser tab: 8, Title: "每日紀錄｜日有作為", URL: "http://localhost:3107/daily".
+1 AXWebArea 每日紀錄｜日有作為, URL: localhost:3107/daily
+	2 container
+		3 text 日有作為
+		4 container 主選單
+			5 link Description: 月曆, Value: localhost:3107/calendar
+			6 link Description: 工作, Value: localhost:3107/works
+			7 link Description: 每日紀錄, Value: localhost:3107/daily
+			8 link Description: 工作類型, Value: localhost:3107/work-types
+			9 link Description: 系統狀態, Value: localhost:3107/status
+		10 text 今天 
+		11 text 2026-12-24
+		12 text  週四
+		13 container
+			14 text amy
+			15 button 登出
+		45 container
+			46 text 這個分頁是 amy 的，但瀏覽器已經換人登入。  為避免存到錯的地方，這個分頁不能再儲存。還沒儲存的內容請先複製，再重新載入。
+		47 button 重新載入
+		16 heading 每日紀錄, Value: 1
+			17 text 每日紀錄
+		18 button 前一天
+		19 date field (settable) Description: 日期, Value: 2026-12-24
+			20 container
+				21 stepper
+				22 stepper
+				23 stepper
+			24 pop up button 顯示日期選擇器 顯示日期選擇器
+		25 text 週四
+		26 button (disabled) 後一天
+		27 container 當日時數
+			28 text 已填 
+			29 text 0
+			30 text  小時 還能填 24 小時
+		31 container 新增 2026-12-24 的紀錄
+			32 heading 新增 2026-12-24 的紀錄, Value: 2, ID: new-title
+				33 text 新增 2026-12-24 的紀錄
+			34 container
+				35 text 關聯工作（選填）
+				36 pop up button (collapsed, settable) 關聯工作（選填）, Value: 不關聯工作, ID: new-workId, Secondary Actions: Expand
+					37 menu
+						38 (selected) 不關聯工作
+				39 text 時數
+				40 text field (settable) 時數, Value: 1.5, ID: new-hours
+				41 text 小時 做了什麼
+				42 text entry area (settable) 做了什麼, Value: LOGIN02-A-草稿不得進入B, ID: new-content
+				43 button 新增紀錄
+			48 text 這個分頁不是目前登入的人，沒有儲存。請重新載入頁面。
+		44 text 這天還沒有紀錄。
+
+The focused UI element is 1 AXWebArea 每日紀錄｜日有作為, URL: localhost:3107/daily

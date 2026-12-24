@@ -1,0 +1,57 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/v1.1/daily-records",
+    "expectedUser": "amy",
+    "signedInUser": "ben",
+    "status": 409,
+    "response": {
+      "code": "ACCOUNT_CHANGED",
+      "message": "這個分頁不是目前登入的人，沒有儲存。請重新載入頁面。"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1.1/daily-records",
+    "expectedUser": "amy",
+    "signedInUser": "ben",
+    "status": 409,
+    "response": {
+      "code": "ACCOUNT_CHANGED",
+      "message": "這個分頁不是目前登入的人，沒有儲存。請重新載入頁面。"
+    }
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1.1/daily-records",
+    "expectedUser": "amy",
+    "signedInUser": "ben",
+    "status": 409,
+    "response": {
+      "code": "ACCOUNT_CHANGED",
+      "message": "這個分頁不是目前登入的人，沒有儲存。請重新載入頁面。"
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1.1/daily-records",
+    "expectedUser": "amy",
+    "signedInUser": "ben",
+    "status": 409,
+    "response": {
+      "code": "ACCOUNT_CHANGED",
+      "message": "這個分頁不是目前登入的人，沒有儲存。請重新載入頁面。"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1.1/calendar/export?month=2026-12&worklogUser=amy",
+    "expectedUser": "amy",
+    "signedInUser": "ben",
+    "status": 409,
+    "response": {
+      "code": "ACCOUNT_CHANGED",
+      "message": "這個分頁不是目前登入的人，沒有儲存。請重新載入頁面。"
+    }
+  }
+]

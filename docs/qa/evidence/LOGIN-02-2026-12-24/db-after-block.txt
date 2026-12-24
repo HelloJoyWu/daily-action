@@ -1,0 +1,4 @@
+SELECT 'amy' AS account,COUNT(*) AS records FROM login02_amy_test.daily_record UNION ALL SELECT 'ben',COUNT(*) FROM login02_ben_test.daily_record;
+account	records
+amy	0
+ben	0

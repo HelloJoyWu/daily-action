@@ -1,0 +1,87 @@
+Browser tab: 8, Title: "月曆｜日有作為", URL: "http://localhost:3107/calendar".
+1 AXWebArea 月曆｜日有作為, URL: localhost:3107/calendar
+	2 container
+		3 text 日有作為
+		4 container 主選單
+			5 link Description: 月曆, Value: localhost:3107/calendar
+			6 link Description: 工作, Value: localhost:3107/works
+			7 link Description: 每日紀錄, Value: localhost:3107/daily
+			8 link Description: 工作類型, Value: localhost:3107/work-types
+			9 link Description: 系統狀態, Value: localhost:3107/status
+		10 text 今天 
+		11 text 2026-12-24
+		12 text  週四
+		13 container
+			14 text ben
+			15 button 登出
+		82 container
+			83 text 這個分頁是 ben 的，但瀏覽器已經換人登入。  為避免存到錯的地方，這個分頁不能再儲存。還沒儲存的內容請先複製，再重新載入。
+		84 button 重新載入
+		16 heading 月曆, Value: 1
+			17 text 月曆
+		18 link Description: 新增工作, Value: localhost:3107/works/new
+		19 container 月曆
+			20 button 上個月
+			21 heading 2026 年 12 月, Value: 2
+				22 text 2026 年 12 月
+			23 button 下個月
+			24 text 2026 年還沒有官方假日資料，月曆只標得出週末。
+			25 checkbox Description: 12 月 1 日，週二, Value: 0
+			26 checkbox Description: 12 月 2 日，週三, Value: 0
+			27 checkbox Description: 12 月 3 日，週四, Value: 0
+			28 checkbox Description: 12 月 4 日，週五, Value: 0
+			29 checkbox Description: 12 月 5 日，週六, Value: 0
+			30 checkbox Description: 12 月 6 日，週日, Value: 0
+			31 checkbox Description: 12 月 7 日，週一, Value: 0
+			32 checkbox Description: 12 月 8 日，週二, Value: 0
+			33 checkbox Description: 12 月 9 日，週三, Value: 0
+			34 checkbox Description: 12 月 10 日，週四, Value: 0
+			35 checkbox Description: 12 月 11 日，週五, Value: 0
+			36 checkbox Description: 12 月 12 日，週六, Value: 0
+			37 checkbox Description: 12 月 13 日，週日, Value: 0
+			38 checkbox Description: 12 月 14 日，週一, Value: 0
+			39 checkbox Description: 12 月 15 日，週二, Value: 0
+			40 checkbox Description: 12 月 16 日，週三, Value: 0
+			41 checkbox Description: 12 月 17 日，週四, Value: 0
+			42 checkbox Description: 12 月 18 日，週五, Value: 0
+			43 checkbox Description: 12 月 19 日，週六, Value: 0
+			44 checkbox Description: 12 月 20 日，週日, Value: 0
+			45 checkbox Description: 12 月 21 日，週一, Value: 0
+			46 checkbox Description: 12 月 22 日，週二, Value: 0
+			47 checkbox Description: 12 月 23 日，週三, Value: 0
+			48 container
+				49 checkbox Description: 12 月 24 日，週四，今天，已記錄 0.5 小時，1 筆, Value: 1
+				50 text  已記錄
+				51 container
+					52 text 0.5 小時  ·
+				53 text 1 筆
+			54 checkbox Description: 12 月 25 日，週五, Value: 0
+			55 checkbox Description: 12 月 26 日，週六, Value: 0
+			56 checkbox Description: 12 月 27 日，週日, Value: 0
+			57 checkbox Description: 12 月 28 日，週一, Value: 0
+			58 checkbox Description: 12 月 29 日，週二, Value: 0
+			59 checkbox Description: 12 月 30 日，週三, Value: 0
+			60 checkbox Description: 12 月 31 日，週四, Value: 0
+			61 container 本月時數
+				62 text 這個月已填 
+				63 text 0.5
+				64 text  小時 未關聯工作 0.5 小時
+				65 link Description: 匯出這個月的紀錄, Value: localhost:3107/api/v1.1/calendar/export?month=2026-12&worklogUser=ben
+		66 container 2026-12-24 週四
+			67 heading 2026-12-24 週四, Value: 2, ID: day-title
+				68 text 2026-12-24 週四
+			69 heading 實際紀錄, Value: 3
+				70 text 實際紀錄
+			71 text 0.5
+			72 text  小時
+			73 text 1
+			74 text  筆
+			75 content list 實際紀錄
+				76 container
+					77 text 未關聯工作 0.5 小時 LOGIN02-B-重新載入後合法新增
+			78 link Description: 填這天的紀錄, Value: localhost:3107/daily
+			79 heading 排定的工作, Value: 3
+				80 text 排定的工作
+			81 text 這天沒有排定工作，已有的實際紀錄仍保留。
+
+The focused UI element is 65 link Description: 匯出這個月的紀錄, URL: localhost:3107/api/v1.1/calendar/export?month=2026-12&worklogUser=ben
