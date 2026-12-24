@@ -22,6 +22,7 @@ import {
   startWith,
   switchMap,
 } from 'rxjs';
+import { Account } from '../../core/account';
 import { toApiError } from '../../core/api-error';
 import {
   ApiService,
@@ -55,6 +56,7 @@ type PlannedWork = CalendarMonth['works'][number];
 })
 export class CalendarPage implements OnInit {
   private readonly api = inject(ApiService);
+  protected readonly account = inject(Account);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -93,7 +95,9 @@ export class CalendarPage implements OnInit {
   protected readonly isFuture = computed(() => this.date() > this.today());
   protected readonly holidayNote = computed(() => this.holidays.notes().get(this.date()));
   protected readonly typeById = computed(() => new Map(this.types().map((t) => [t.id, t])));
-  protected readonly exportUrl = computed(() => this.api.calendarExportUrl(this.month()));
+  protected readonly exportUrl = computed(() =>
+    this.api.calendarExportUrl(this.month(), this.account.code),
+  );
   private readonly workById = computed(
     () => new Map((this.data()?.works ?? []).map((w) => [w.id, w])),
   );

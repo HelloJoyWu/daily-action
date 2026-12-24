@@ -280,9 +280,10 @@ export class ApiService {
     return this.http.get<CalendarMonth>(`${API_BASE}/calendar`, { params: { month } });
   }
 
-  /** 該月紀錄的 CSV 下載網址 */
-  calendarExportUrl(month: string): string {
-    return `${API_BASE}/calendar/export?month=${month}`;
+  /** 該月紀錄的 CSV 下載網址。連結不能帶標頭，改用參數告訴登入關卡是替誰下載 */
+  calendarExportUrl(month: string, account: string | null): string {
+    const url = `${API_BASE}/calendar/export?month=${month}`;
+    return account ? `${url}&worklogUser=${account}` : url;
   }
 
   workRecords(workId: string, page: number): Observable<WorkRecords> {

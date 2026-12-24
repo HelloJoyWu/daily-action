@@ -51,6 +51,25 @@ nav {
   }
 }
 
+.account-problem {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 12px 24px;
+  border-bottom: 2px solid var(--red);
+  background: var(--surface);
+
+  p {
+    margin: 0;
+    max-width: 800px;
+  }
+}
+
 .account {
   display: flex;
   align-items: center;

@@ -30,6 +30,8 @@ cd daily-action/deploy
 
 這時外面還連不進來。系統用的密碼會自動產生，存在 `deploy/.env` 與 `deploy/users/`，不進 Git。
 
+`./worklog` 每次都要用同一個主機使用者執行，不要有時加 `sudo`、有時不加，否則登入關卡會讀不到帳號檔。指令發現身分不同時會直接停下。
+
 ## 3. 接上公開網址
 
 1. 註冊 Tailscale，方案選免費的 Personal（限非商業用途）。
@@ -75,6 +77,8 @@ cd daily-action/deploy
 - 同一個代碼連續輸錯 5 次會暫時鎖住，從 1 分鐘開始，再錯會加長，最多 15 分鐘。已經登入的裝置不受影響。
 - **忘記密碼或密碼外流**：`./worklog password joy`。舊密碼與所有裝置的登入立刻失效。
 - **不給某個人用了**：`./worklog disable joy`。立刻無法使用，資料保留；要恢復時執行 `./worklog password joy`。
+- 密碼 10～64 個字，中文與符號都可以。不符合時不會變更，舊密碼照常可用。
+- 同一個瀏覽器換人登入後，前一個人留下的分頁不能再讀取、儲存或匯出，會提示重新載入。
 - 朋友目前不能自己改密碼，要由你更換。
 
 ## 把自己電腦上的資料搬過去
@@ -107,6 +111,17 @@ scp -r ubuntu@主機IP:daily-action/deploy/backups ./worklog-backups
 ## 更新版本
 
 在主機更新專案檔案後執行 `./worklog update`。會先備份，任何一份備份失敗就停止，不更新。主機本身的安全性更新要另外做：`sudo apt update && sudo apt upgrade`。
+
+### 從沒有登入的舊版更新
+
+舊版是每個人各有一個 Tailscale 入口，朋友要安裝 Tailscale。更新時：
+
+1. 先做第 3 步的 2～4，在 `deploy/.env` 的 `TS_AUTHKEY=` 填一把新的金鑰。
+2. 執行 `./worklog update`。缺少的設定會自動補上，資料與資料庫密碼不變，舊入口會移除。
+3. 舊使用者還沒有密碼，不能登入。對每個人執行 `./worklog password <代碼>`，把顯示的三項傳給他。
+4. 到 Tailscale 後台刪除舊的 `worklog-<代碼>` 機器。
+
+中途失敗時會停下，依訊息修正後再執行一次就好，不會重設已經設定的密碼。要退回舊版時，換回舊的專案檔案，移除 `worklog-gate-1` 與 `worklog-tailscale-1` 兩個容器，再執行 `./worklog update`。
 
 ## 你要知道的事
 

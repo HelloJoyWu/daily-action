@@ -99,7 +99,13 @@
             <span class="type-chip">未關聯工作 {{ d.unlinkedHours }} 小時</span>
           }
           @if (d.totalHours) {
-            <a class="btn" [href]="exportUrl()" download>匯出這個月的紀錄</a>
+            <a
+              class="btn"
+              [href]="exportUrl()"
+              download
+              (click)="account.check() || $event.preventDefault()"
+              >匯出這個月的紀錄</a
+            >
           }
         } @else if (!error()) {
           <span>載入中…</span>

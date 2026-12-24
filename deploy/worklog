@@ -11,7 +11,22 @@ app() { local n=$1; shift; docker compose -p "worklog-$n" --env-file "users/$n.e
 sql() { shared exec -T db sh -c 'MYSQL_PWD=$MARIADB_ROOT_PASSWORD exec mariadb -uroot "$@"' sh "$@"; }
 secret() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 users() { local f; for f in users/*.env; do [ -e "$f" ] && basename "$f" .env; done; return 0; }
-need_init() { [ -f .env ] || die "請先執行 ./worklog init"; }
+need_init() { [ -f .env ] || die "請先執行 ./worklog init"; prepare; }
+# 補齊新版需要的設定，已經有的不動，可以重複執行。舊版主機因此能直接 update
+prepare() {
+  local f
+  for f in .env users accounts accounts/*; do
+    [ ! -e "$f" ] || [ -O "$f" ] || die "deploy/$f 是另一個主機使用者建立的。請用同一個身分執行，不要有時加 sudo、有時不加"
+  done
+  (umask 077; mkdir -p users backups accounts)
+  chmod 600 .env
+  chmod 700 accounts
+  # 登入憑證的簽章金鑰。換掉它，所有人都要重新登入
+  if ! grep -q '^GATE_SECRET=.' .env; then
+    [ -z "$(tail -c1 .env)" ] || echo >>.env
+    printf 'GATE_SECRET=%s\n' "$(secret)" >>.env
+  fi
+}
 need_user() { need_init; [[ ${1:-} =~ ^[a-z][a-z0-9]{0,19}$ && -f users/$1.env ]] || die "找不到使用者：${1:-（未指定）}"; }
 build() { docker build -f Dockerfile -t worklog-app ..; }
 start_shared() {
@@ -22,7 +37,8 @@ start_shared() {
   if ! online; then echo "尚未設定 TS_AUTHKEY，外面還連不進來。"; return; fi
   shared up -d --wait tailscale || die "Tailscale 沒有連上。請確認 deploy/.env 的 TS_AUTHKEY 還有效，再執行 ./worklog init"
 }
-start_app() { app "$1" up -d --wait app; }
+# 舊版每個人各有一個不用登入的 Tailscale 入口，--remove-orphans 會移除它
+start_app() { app "$1" up -d --wait --remove-orphans app; }
 url() {
   local name=
   if online; then name=$(shared exec -T tailscale tailscale status --json 2>/dev/null | grep -m1 '"DNSName"' | sed 's/.*: *"\(.*\)\.".*/\1/' || true); fi
@@ -31,7 +47,7 @@ url() {
 # 只存密碼雜湊。先寫暫存檔再改名，關卡不會讀到寫一半的內容
 save_password() {
   local n=$1 hash
-  hash=$(printf %s "$2" | shared exec -T gate node /gate/password.mjs)
+  hash=$(printf %s "$2" | shared exec -T gate node /gate/password.mjs) || die "密碼沒有變更"
   [[ $hash =~ ^[0-9a-f]{32}:[0-9a-f]{64}$ ]] || die "密碼沒有設定成功"
   (umask 077; printf '%s\n' "$hash" >"accounts/.$n.tmp")
   mv "accounts/.$n.tmp" "accounts/$n"
@@ -46,13 +62,11 @@ random_password() {
 show_login() { printf '\n把這三項傳給 %s：\n  網址：%s\n  使用者代碼：%s\n  密碼：%s\n密碼只顯示這一次。忘記時執行 ./worklog password %s\n' "$1" "$(url)" "$1" "$2" "$1"; }
 
 cmd_init() {
-  umask 077
-  mkdir -p users backups accounts
   if [ ! -f .env ]; then
+    umask 077
     printf 'DB_ROOT_PASSWORD=%s\n# Tailscale 的 auth key；填好後再執行一次 ./worklog init\nTS_AUTHKEY=\n' "$(secret)" >.env
   fi
-  # 登入憑證的簽章金鑰。換掉它，所有人都要重新登入
-  if ! grep -q '^GATE_SECRET=.' .env; then printf 'GATE_SECRET=%s\n' "$(secret)" >>.env; fi
+  prepare
   build
   start_shared
   local n; for n in $(users); do start_app "$n"; done
@@ -86,10 +100,9 @@ SQL
 cmd_password() {
   local n=${1:-} pw
   need_user "$n"
-  echo "設定 $n 的新密碼，至少 10 個字。直接按 Enter 會自動產生。"
-  read -r -s -p "新密碼：" pw; echo
+  echo "設定 $n 的新密碼，10～64 個字。直接按 Enter 會自動產生。"
+  IFS= read -r -s -p "新密碼：" pw; echo
   if [ -z "$pw" ]; then pw=$(random_password); fi
-  [ ${#pw} -ge 10 ] || die "密碼至少要 10 個字，沒有變更"
   save_password "$n" "$pw"
   echo "已更換，$n 之前的登入全部失效。"
   show_login "$n" "$pw"
@@ -126,7 +139,7 @@ cmd_list() {
   for n in $(users); do
     last=$(ls -1t "backups/worklog_$n"/*.sql.gz 2>/dev/null | head -1 || true)
     if [ -z "$(find "backups/worklog_$n" -name '*.sql.gz' -mmin -1560 2>/dev/null)" ]; then last="$(basename "${last:-沒有}")（超過 26 小時沒有備份！）"; fi
-    echo "$n　系統：$(state "$n")　登入：$([ -s "accounts/$n" ] && echo 可以 || echo 已停用)　最近備份：$(basename "${last:-沒有}")"
+    echo "$n　系統：$(state "$n")　登入：$([ -s "accounts/$n" ] && echo 可以 || echo "不能（沒有密碼）")　最近備份：$(basename "${last:-沒有}")"
   done
 }
 
@@ -139,6 +152,9 @@ cmd_update() {
   start_shared
   local n; for n in $(users); do start_app "$n"; done
   cmd_list
+  for n in $(users); do
+    [ -s "accounts/$n" ] || echo "$n 還沒有密碼，不能登入。要讓他使用時執行 ./worklog password $n"
+  done
 }
 
 cmd_restore() {

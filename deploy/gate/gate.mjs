@@ -4,7 +4,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import { join } from 'node:path';
-import { hashPassword, verifyPassword } from './password.mjs';
+import { hashPassword, passwordProblem, verifyPassword } from './password.mjs';
 
 const DAY = 86_400_000;
 const SESSION_MS = 30 * DAY;
@@ -15,6 +15,9 @@ const CODE = /^[a-z][a-z0-9]{0,19}$/;
 const FREE_TRIES = 5;
 const MAX_LOCK_MS = 15 * 60_000;
 const MAX_WAITING = 10;
+/** API 請求要說明是替誰送的：一般請求用標頭，下載連結用參數 */
+const USER_HEADER = 'x-worklog-user';
+const USER_PARAM = /^worklogUser=/;
 /** 只對這一段連線有意義的標頭，不轉送 */
 const HOP = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade'];
 
@@ -41,15 +44,11 @@ export function createGate({ secret, accountsDir, upstream, now = Date.now, maxT
   const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
   const session = (req) => {
-    const raw = (req.headers.cookie ?? '')
-      .split(/;\s*/)
-      .find((c) => c.startsWith(`${COOKIE}=`))
-      ?.slice(COOKIE.length + 1);
-    const [code, expires, mac, extra] = (raw ?? '').split('.');
+    const [code, expires, mac, extra] = (cookie(req, COOKIE) ?? '').split('.');
     if (!mac || extra !== undefined || !/^\d+$/.test(expires) || Number(expires) <= now()) return null;
     const hash = account(code);
     if (!hash || !/^[\w-]+$/.test(mac) || !same(mac, sign(code, expires, hash))) return null;
-    return { code, hash, expires: Number(expires) };
+    return { code, hash, expires: Number(expires), name: cookie(req, NAME_COOKIE) };
   };
 
   const loginCookies = (code, hash) => {
@@ -98,7 +97,8 @@ export function createGate({ secret, accountsDir, upstream, now = Date.now, maxT
     const password = form.get('password') ?? '';
     const fail = (status, message) => sendPage(res, status, loginPage(code, message));
     if (!code || !password) return fail(400, '請輸入使用者代碼和密碼。');
-    if (!CODE.test(code)) return fail(401, '使用者代碼或密碼不正確。');
+    // 不符合規則的密碼不可能設定成功，不必計算
+    if (!CODE.test(code) || passwordProblem(password)) return fail(401, '使用者代碼或密碼不正確。');
     if (waiting >= MAX_WAITING) return fail(503, '目前登入的人太多，請稍後再試。');
     const minutes = reserveTry(code);
     if (minutes) return fail(429, `輸入錯誤太多次，請 ${minutes} 分鐘後再試。`);
@@ -121,8 +121,19 @@ export function createGate({ secret, accountsDir, upstream, now = Date.now, maxT
   };
 
   const proxy = (req, res, user, isApi) => {
+    // 同一個瀏覽器換人登入後，舊分頁送來的內容仍是前一個人的，不能交給現在登入的人
+    const [path, query] = splitUrl(req.url);
+    if (isApi) {
+      const params = query.filter((p) => USER_PARAM.test(p));
+      const claimed = [req.headers[USER_HEADER], ...params.map((p) => p.replace(USER_PARAM, ''))].filter((c) => c !== undefined);
+      if (!claimed.length || claimed.some((c) => c !== user.code)) {
+        return sendJson(res, 409, 'ACCOUNT_CHANGED', '這個分頁不是目前登入的人，沒有儲存。請重新載入頁面。');
+      }
+    }
+    const rest = query.filter((p) => !USER_PARAM.test(p));
+    const target = rest.length ? `${path}?${rest.join('&')}` : path;
     const headers = { ...req.headers };
-    for (const h of [...HOP, 'cookie']) delete headers[h];
+    for (const h of [...HOP, 'cookie', USER_HEADER]) delete headers[h];
     const unavailable = () => {
       if (res.headersSent) return res.destroy();
       const message = '你的系統暫時沒有回應，請稍後再試。';
@@ -130,13 +141,15 @@ export function createGate({ secret, accountsDir, upstream, now = Date.now, maxT
       else sendPage(res, 502, messagePage(message));
     };
     const { hostname, port } = upstream(user.code);
-    const out = http.request({ hostname, port, method: req.method, path: req.url, headers }, (reply) => {
+    const out = http.request({ hostname, port, method: req.method, path: target, headers }, (reply) => {
       const h = { ...reply.headers };
       for (const name of HOP) delete h[name];
       delete h['set-cookie'];
       if (isApi) h['cache-control'] = 'no-store';
       // 使用中就順延登入期限，每天最多一次
-      if (user.expires - now() < SESSION_MS - DAY) h['set-cookie'] = loginCookies(user.code, user.hash);
+      // 顯示用的 cookie 不見或不符時，開啟頁面就補回來
+      const renew = user.expires - now() < SESSION_MS - DAY;
+      if (renew || (!isApi && user.name !== user.code)) h['set-cookie'] = loginCookies(user.code, user.hash);
       res.writeHead(reply.statusCode, h);
       reply.on('error', () => res.destroy());
       reply.pipe(res);
@@ -183,6 +196,18 @@ export function createGate({ secret, accountsDir, upstream, now = Date.now, maxT
       sendPage(res, e.status ?? 500, messagePage('發生錯誤，請稍後再試。'));
     });
   });
+}
+
+const cookie = (req, name) =>
+  (req.headers.cookie ?? '')
+    .split(/;\s*/)
+    .find((c) => c.startsWith(`${name}=`))
+    ?.slice(name.length + 1);
+
+/** 參數保持原樣，不重新編碼 */
+function splitUrl(url) {
+  const i = url.indexOf('?');
+  return i < 0 ? [url, []] : [url.slice(0, i), url.slice(i + 1).split('&')];
 }
 
 function redirect(res, to, cookies) {
@@ -244,7 +269,7 @@ const loginPage = (code = '', error = '') =>
     `${error ? `<p class="error" role="alert">${escape(error)}</p>` : ''}
 <form method="post" action="/login">
 <label>使用者代碼<input name="code" value="${escape(code)}" required maxlength="40" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"${code ? '' : ' autofocus'}></label>
-<label>密碼<input name="password" type="password" required maxlength="200" autocomplete="current-password"${code ? ' autofocus' : ''}></label>
+<label>密碼<input name="password" type="password" required autocomplete="current-password"${code ? ' autofocus' : ''}></label>
 <button>登入</button>
 </form>`,
   );

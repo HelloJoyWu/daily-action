@@ -13,13 +13,27 @@
     <span class="today">
       今天 <time [attr.datetime]="today()">{{ today() }}</time> {{ weekday() }}
     </span>
-    @if (user) {
+    @if (account.code) {
       <form class="account" method="post" action="/logout">
-        <span>{{ user }}</span>
+        <span>{{ account.code }}</span>
         <button type="submit">登出</button>
       </form>
     }
   </div>
 </header>
+
+@if (account.problem(); as problem) {
+  <div class="account-problem" role="alert">
+    <p>
+      @if (problem === 'CHANGED') {
+        <strong>這個分頁是 {{ account.code }} 的，但瀏覽器已經換人登入。</strong>
+      } @else {
+        <strong>{{ account.code }} 的登入已失效。</strong>
+      }
+      為避免存到錯的地方，這個分頁不能再儲存。還沒儲存的內容請先複製，再重新載入。
+    </p>
+    <button type="button" class="btn" (click)="reload()">重新載入</button>
+  </div>
+}
 
 <router-outlet />
