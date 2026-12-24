@@ -1,0 +1,6 @@
+受測 commit: 917f644
+測試檔僅含虛構設定：DB_ROOT_PASSWORD=review-dummy-value、TS_AUTHKEY 空值，無 GATE_SECRET。
+命令：docker compose --env-file <old.env> -f deploy/compose.yml config --quiet
+未啟動或變更容器。
+exit: 15
+parsing /Users/hitrustmc/Desktop/project/9a/daily-action/deploy/compose.yml: error while interpolating services.gate.environment.GATE_SECRET: required variable GATE_SECRET is missing a value: 請先執行 ./worklog init
