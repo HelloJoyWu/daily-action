@@ -6,8 +6,9 @@ KEEP=30
 backup() {
   local db=$1 dir=/backups/$1 file
   mkdir -p "$dir"
-  # 每日備份與手動備份不同時進行
-  exec 9>/backups/.lock
+  # 每日備份與手動備份不同時進行。兩者都在同一個容器內，鎖放在容器裡，
+  # 不依賴個人電腦（Docker Desktop）共用資料夾的檔案鎖
+  exec 9>/tmp/worklog-backup.lock
   flock 9
   # 同一秒內重複備份時等下一秒，絕不覆蓋既有的備份
   while file=$dir/$db-$(date +%Y%m%d-%H%M%S).sql.gz; [ -e "$file" ]; do sleep 1; done

@@ -139,7 +139,7 @@ cmd_list() {
   for n in $(users); do
     last=$(ls -1t "backups/worklog_$n"/*.sql.gz 2>/dev/null | head -1 || true)
     if [ -z "$(find "backups/worklog_$n" -name '*.sql.gz' -mmin -1560 2>/dev/null)" ]; then last="$(basename "${last:-沒有}")（超過 26 小時沒有備份！）"; fi
-    echo "$n　系統：$(state "$n")　登入：$([ -s "accounts/$n" ] && echo 可以 || echo "不能（沒有密碼）")　最近備份：$(basename "${last:-沒有}")"
+    echo "${n}　系統：$(state "$n")　登入：$([ -s "accounts/$n" ] && echo 可以 || echo "不能（沒有密碼）")　最近備份：$(basename "${last:-沒有}")"
   done
 }
 
@@ -168,14 +168,14 @@ cmd_restore() {
   tail -1 "$copy" | grep -q '^-- Dump completed' || die "備份檔不完整，沒有還原"
   if grep -qE '^(USE|CREATE DATABASE) ' "$copy"; then die "備份檔指定了資料庫名稱，請用單一資料庫的備份（不要加 --databases）"; fi
   echo "會用 $file 取代 $n 目前的全部資料（取代前會先備份一次）。"
-  read -r -p "確定的話請輸入 $n：" answer
+  read -r -p "確定的話請輸入 ${n}：" answer
   [ "$answer" = "$n" ] || die "已取消，資料沒有變動"
   cmd_backup "$n"
   app "$n" stop app
   sql -e "DROP DATABASE \`$db\`; CREATE DATABASE \`$db\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
   sql "$db" <"$copy"
   start_app "$n"
-  echo "已還原 $n。"
+  echo "已還原 ${n}。"
 }
 
 case ${1:-} in
