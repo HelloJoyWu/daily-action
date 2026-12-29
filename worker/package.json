@@ -1,0 +1,28 @@
+{
+  "name": "worklog-worker",
+  "private": true,
+  "type": "module",
+  "description": "日有作為 M4：Cloudflare Workers + D1 後端",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "scripts": {
+    "cloud": "node scripts/cloud.mjs",
+    "typecheck": "tsc --noEmit",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run format:check && npm test"
+  },
+  "dependencies": {
+    "hono": "^5.0.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261225.1",
+    "esbuild": "^0.28.2",
+    "miniflare": "^5.20261217.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

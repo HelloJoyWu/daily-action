@@ -11,4 +11,5 @@ deploy/.env
 deploy/users
 deploy/accounts
 deploy/backups
+worker
 Claude outputs

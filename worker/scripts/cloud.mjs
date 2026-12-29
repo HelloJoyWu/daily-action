@@ -1,0 +1,531 @@
+#!/usr/bin/env node
+// Cloudflare 版管理指令，在自己的電腦執行。說明見 worker/README.md。
+import { spawn, spawnSync } from 'node:child_process';
+import { createHmac, randomBytes, randomInt } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { deriveKey, ITERATIONS, passwordProblem } from '../src/password-key.ts';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const args = process.argv.slice(2);
+/** 只在這台電腦的模擬器執行，不需要 Cloudflare 帳號 */
+const local = args[0] === '--local' && Boolean(args.shift());
+const [command, code, extra] = args;
+/** 代碼與資料庫編號、伺服器金鑰。不進 Git */
+const DIR = `${ROOT}.cloud/${local ? 'local' : 'remote'}/`;
+const CONFIG = `${DIR}wrangler.json`;
+const MAX_PEOPLE = 10;
+
+/** 只要求用得到的權限。wrangler 預設還會要求帳單、DNS、寄信等，這裡都不需要 */
+const SCOPES = [
+  'account:read',
+  'user:read',
+  'workers_scripts:write',
+  'workers_tail:read',
+  'd1:write',
+];
+
+class Stop extends Error {}
+const stop = (message) => {
+  throw new Stop(message);
+};
+const readJson = (name, fallback) =>
+  existsSync(DIR + name)
+    ? JSON.parse(readFileSync(DIR + name, 'utf8'))
+    : fallback;
+/** 先寫暫存檔再改名，中斷時不會留下寫一半的檔案 */
+function writeJson(name, value) {
+  mkdirSync(DIR, { recursive: true, mode: 0o700 });
+  writeFileSync(`${DIR}${name}.tmp`, JSON.stringify(value, null, 2) + '\n', {
+    mode: 0o600,
+  });
+  renameSync(`${DIR}${name}.tmp`, DIR + name);
+}
+
+const people = () => readJson('people.json', {});
+function secret() {
+  const saved = readJson('secret.json');
+  if (saved) return saved.SERVER_SECRET;
+  // 換掉金鑰，所有人的密碼都會失效
+  if (Object.keys(people()).length) {
+    stop(
+      `找不到 ${DIR}secret.json。請從備份取回；重新產生會讓所有人的密碼失效`,
+    );
+  }
+  writeJson('secret.json', { SERVER_SECRET: randomBytes(32).toString('hex') });
+  return secret();
+}
+
+function writeConfig(list = people()) {
+  const base = JSON.parse(readFileSync(`${ROOT}wrangler.base.json`, 'utf8'));
+  writeJson('wrangler.json', {
+    ...base,
+    main: '../../src/index.ts',
+    ...(local && { vars: { SERVER_SECRET: secret() } }),
+    d1_databases: Object.entries(list).map(([name, { databaseId }]) => ({
+      binding: `DB_${name.toUpperCase()}`,
+      database_name: databaseName(name),
+      database_id: databaseId,
+      migrations_dir: '../../migrations',
+    })),
+  });
+}
+const databaseName = (name) => `worklog-${name}`;
+
+function wrangler(argv, { capture = false, env = {} } = {}) {
+  const r = spawnSync('npx', ['wrangler', ...argv], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+    env: {
+      ...process.env,
+      WRANGLER_SEND_METRICS: 'false',
+      ...(capture && { CI: '1' }),
+      ...env,
+    },
+  });
+  if (r.status !== 0) {
+    stop(
+      `wrangler ${argv.slice(0, 3).join(' ')} 失敗\n${capture ? r.stdout + r.stderr : ''}`,
+    );
+  }
+  return r.stdout;
+}
+/** 對一個人的資料庫執行 */
+const target = () => [
+  '--config',
+  CONFIG,
+  ...(local ? ['--local', '--persist-to', `${DIR}state`] : ['--remote']),
+];
+
+function sql(name, statement) {
+  const file = `${DIR}statement.sql`;
+  writeFileSync(file, statement, { mode: 0o600 });
+  try {
+    return wrangler(
+      [
+        'd1',
+        'execute',
+        databaseName(name),
+        ...target(),
+        '--file',
+        file,
+        '--yes',
+      ],
+      {
+        capture: true,
+      },
+    );
+  } finally {
+    rmSync(file, { force: true });
+  }
+}
+
+function needPerson() {
+  if (!Object.hasOwn(people(), code ?? ''))
+    stop(`找不到使用者：${code ?? '（未指定）'}`);
+}
+
+function findDatabase(name) {
+  const text = wrangler(['d1', 'list', '--json'], { capture: true });
+  const list = JSON.parse(text.slice(text.indexOf('[')));
+  return list.find((d) => d.name === databaseName(name))?.uuid;
+}
+
+function deploy() {
+  secret();
+  writeConfig();
+  // 先更新所有資料庫；任何一個失敗就停在這裡，不更新程式
+  for (const name of Object.keys(people())) {
+    console.log(`更新 ${name} 的資料庫結構`);
+    wrangler(['d1', 'migrations', 'apply', databaseName(name), ...target()], {
+      capture: true,
+    });
+  }
+  if (local) return;
+  const output = `${DIR}deploy-output.json`;
+  rmSync(output, { force: true });
+  wrangler(
+    ['deploy', '--config', CONFIG, '--secrets-file', `${DIR}secret.json`],
+    { env: { WRANGLER_OUTPUT_FILE_PATH: output } },
+  );
+  // wrangler 逐行寫入 JSON，記下公開網址供 trial 使用
+  const url = readFileSync(output, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .flatMap((line) => JSON.parse(line).targets ?? [])
+    .map((t) => /https:\/\/[\w.-]+\.workers\.dev/.exec(t)?.[0])
+    .find(Boolean);
+  if (url) writeJson('url.json', { url });
+}
+
+/** 建立資料庫並記下編號；已經有就不動 */
+function ensureDatabase(name) {
+  const list = people();
+  secret();
+  if (list[name]) return;
+  if (Object.keys(list).length >= MAX_PEOPLE) {
+    stop(`最多 ${MAX_PEOPLE} 個人（Cloudflare 免費版的資料庫數量）`);
+  }
+  let databaseId = local ? `local-${name}` : findDatabase(name);
+  if (!databaseId) {
+    writeConfig();
+    wrangler(['d1', 'create', databaseName(name), '--location', 'apac'], {
+      capture: true,
+    });
+    databaseId =
+      findDatabase(name) ?? stop('建立資料庫後找不到它，請重新執行一次');
+  }
+  writeJson('people.json', { ...list, [name]: { databaseId, ready: false } });
+}
+
+/** 去掉容易看錯的 0、1、i、l、o */
+function randomPassword() {
+  const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const pick = () =>
+    Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join(
+      '',
+    );
+  return [pick(), pick(), pick(), pick()].join('-');
+}
+
+function ask(question) {
+  const rl = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    terminal: process.stdin.isTTY,
+  });
+  return new Promise((resolve) => {
+    let answered = false;
+    rl.question(question, (answer) => {
+      answered = true;
+      rl.close();
+      console.log();
+      resolve(answer);
+    });
+    // 輸入時不顯示密碼
+    rl._writeToOutput = () => {};
+    rl.on('close', () => answered || resolve(''));
+  });
+}
+
+async function savePassword(name, password, { quiet = false } = {}) {
+  const problem = passwordProblem(password);
+  if (problem) stop(`${problem}。沒有變更`);
+  const salt = randomBytes(16).toString('hex');
+  const key = await deriveKey(password, salt, ITERATIONS);
+  const verifier = createHmac('sha256', secret())
+    .update(`verifier|${key}`)
+    .digest('hex');
+  // 三個值都是程式產生的十六進位文字或整數
+  sql(
+    name,
+    `INSERT OR REPLACE INTO account (id, salt, iterations, verifier) VALUES (1, '${salt}', ${ITERATIONS}, '${verifier}');`,
+  );
+  if (quiet) return;
+  console.log(
+    `\n把這兩項和網址傳給 ${name}：\n  使用者代碼：${name}\n  密碼：${password}\n密碼只顯示這一次。忘記時執行 npm run cloud -- password ${name}`,
+  );
+}
+
+const commands = {
+  async add() {
+    if (!/^[a-z][a-z0-9]{0,19}$/.test(code ?? ''))
+      stop('代碼只能用小寫英文與數字，以英文開頭，最多 20 個字');
+    // 上次建立到一半的可以重跑；已完成的不能，避免意外換掉密碼
+    if (people()[code]?.ready) stop(`${code} 已經存在`);
+    await ensureDatabase(code);
+    deploy();
+    // 最後才設定密碼：在這之前都不能登入
+    await savePassword(code, randomPassword());
+    writeJson('people.json', {
+      ...people(),
+      [code]: { ...people()[code], ready: true },
+    });
+  },
+  async password() {
+    needPerson();
+    console.log(
+      `設定 ${code} 的新密碼，10～64 個字。直接按 Enter 會自動產生。`,
+    );
+    writeConfig();
+    await savePassword(code, (await ask('新密碼：')) || randomPassword());
+    writeJson('people.json', {
+      ...people(),
+      [code]: { ...people()[code], ready: true },
+    });
+  },
+  disable() {
+    needPerson();
+    writeConfig();
+    sql(code, 'DELETE FROM account;');
+    console.log(
+      `${code} 已停用，立刻無法使用。資料都還在；要恢復時執行 npm run cloud -- password ${code}`,
+    );
+  },
+  deploy() {
+    if (!Object.keys(people()).length) stop('還沒有任何使用者，請先執行 add');
+    deploy();
+  },
+  list() {
+    const list = Object.entries(people());
+    if (!list.length) console.log('還沒有任何使用者');
+    for (const [name, { ready }] of list)
+      console.log(
+        `${name}　${ready ? '已建立' : '建立到一半，請再執行一次 add'}`,
+      );
+  },
+  dev() {
+    if (!local) stop('dev 只能搭配 --local');
+    writeConfig();
+    wrangler([
+      'dev',
+      '--config',
+      CONFIG,
+      '--persist-to',
+      `${DIR}state`,
+      '--port',
+      '8787',
+    ]);
+  },
+  async measure() {
+    needPerson();
+    if (!extra) stop('請在代碼後面加上網址');
+    await measure(code, await ask(`${code} 的密碼：`), extra);
+  },
+  /** 一次做完：登入 Cloudflare、部署、量測，結果存成檔案。量測帳號最後停用 */
+  async trial() {
+    const name = 'trial';
+    if (!local && !loggedIn()) {
+      console.log('接下來會開啟瀏覽器，請登入 Cloudflare 並按 Allow。');
+      wrangler(['login', '--scopes', ...SCOPES]);
+      if (!loggedIn()) stop('還沒有登入 Cloudflare，請重新執行一次');
+    }
+    const base = local ? (code ?? stop('請加上網址')) : undefined;
+    await ensureDatabase(name);
+    deploy();
+    const url =
+      base ?? readJson('url.json')?.url ?? stop('部署完成，但沒有取得網址');
+    const password = randomPassword();
+    try {
+      await savePassword(name, password, { quiet: true });
+      await untilReady(url, name);
+      await measure(name, password, url);
+    } finally {
+      sql(name, 'DELETE FROM account;');
+      console.log('\n量測用的帳號已停用');
+    }
+  },
+};
+
+const loggedIn = () =>
+  spawnSync('npx', ['wrangler', 'whoami', '--json'], {
+    cwd: ROOT,
+    stdio: 'ignore',
+  }).status === 0;
+
+/** 新網址要過一段時間才會生效 */
+async function untilReady(url, name) {
+  console.log(`等待 ${url} 生效，最多 5 分鐘…`);
+  for (let i = 0; i < 60; i++) {
+    const ok = await fetch(`${url}/api/v1.1/auth/salt?code=${name}`).then(
+      (r) => r.ok,
+      () => false,
+    );
+    if (ok) return;
+    await wait(5000);
+  }
+  stop('網址 5 分鐘內沒有生效，請稍後再執行一次');
+}
+
+const percentile = (values, p) =>
+  values.toSorted((a, b) => a - b)[
+    Math.min(values.length - 1, Math.ceil(values.length * p) - 1)
+  ];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** 重複執行常用操作，回報運算時間與錯誤。使用真實帳號，過程中新增的紀錄最後會刪除 */
+async function measure(code, password, url) {
+  const base = `${new URL(url).origin}/api/v1.1`;
+  const lines = [`時間：${new Date().toISOString()}　網址：${base}`];
+  const print = (...parts) => {
+    console.log(...parts);
+    lines.push(parts.join(' '));
+  };
+  const COUNT = 100;
+  const cpu = new Map();
+  const problems = new Map();
+  let tail;
+  if (!local) {
+    tail = spawn(
+      'npx',
+      ['wrangler', 'tail', '--config', CONFIG, '--format', 'json'],
+      { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] },
+    );
+    let buffer = '';
+    tail.stdout.on('data', (chunk) => {
+      buffer += chunk;
+      // 每筆事件是一個獨立的 JSON 物件，結尾的 } 單獨在行首
+      for (
+        let i;
+        (i = buffer.indexOf('\n}\n')) >= 0;
+        buffer = buffer.slice(i + 3)
+      ) {
+        try {
+          const e = JSON.parse(buffer.slice(0, i + 2));
+          const { method, url } = e.event?.request ?? {};
+          if (!url) continue;
+          const name = `${method} ${new URL(url).pathname.replace('/api/v1.1', '').replace(/[0-9a-f-]{36}/, ':id')}`;
+          if (typeof e.cpuTime === 'number')
+            cpu.set(name, [...(cpu.get(name) ?? []), e.cpuTime]);
+          if (e.outcome !== 'ok')
+            problems.set(
+              `${name} ${e.outcome}`,
+              (problems.get(`${name} ${e.outcome}`) ?? 0) + 1,
+            );
+        } catch {
+          problems.set(
+            '無法解析的事件',
+            (problems.get('無法解析的事件') ?? 0) + 1,
+          );
+        }
+      }
+    });
+    console.log('等待連上 Cloudflare 的即時紀錄…');
+    await wait(8000);
+  }
+
+  const wall = new Map();
+  let cookie = '';
+  async function call(method, path, body, expected) {
+    const start = performance.now();
+    const res = await fetch(base + path, {
+      method,
+      headers: {
+        'x-worklog-user': code,
+        cookie,
+        ...(body && { 'content-type': 'application/json' }),
+      },
+      body: body && JSON.stringify(body),
+    });
+    const text = await res.text();
+    const name = `${method} ${path.replace(/\?.*/, '').replace(/[0-9a-f-]{36}/, ':id')}`;
+    wall.set(name, [...(wall.get(name) ?? []), performance.now() - start]);
+    if (res.status !== expected)
+      stop(
+        `${name} 預期 ${expected}，收到 ${res.status}：${text.slice(0, 300)}`,
+      );
+    if (res.headers.getSetCookie().length)
+      cookie = res.headers
+        .getSetCookie()
+        .map((c) => c.split(';')[0])
+        .join('; ');
+    return text && JSON.parse(text);
+  }
+
+  const created = [];
+  try {
+    const { salt, iterations } = await call(
+      'GET',
+      `/auth/salt?code=${code}`,
+      undefined,
+      200,
+    );
+    const key = await deriveKey(password, salt, iterations);
+    for (let i = 0; i < COUNT; i++)
+      await call('POST', '/auth/login', { code, key }, 200);
+    // 1900 年 1 月：不影響真正的紀錄。每天 10 筆，接近實際使用
+    const day = (i) =>
+      `1900-01-${String(1 + Math.floor(i / 10)).padStart(2, '0')}`;
+    for (let i = 0; i < COUNT; i++)
+      created.push(
+        await call(
+          'POST',
+          '/daily-records',
+          {
+            date: day(i),
+            durationHours: 0.1,
+            content: '量測用紀錄'.repeat(20),
+          },
+          201,
+        ),
+      );
+    for (let i = 0; i < COUNT; i++)
+      await call('GET', `/daily-records?date=${day(i)}`, undefined, 200);
+    for (const [i, r] of created.entries())
+      created[i] = await call(
+        'PATCH',
+        `/daily-records/${r.id}`,
+        { version: r.version, durationHours: 0.2 },
+        200,
+      );
+    for (let i = 0; i < COUNT; i++)
+      await call('GET', '/work-types', undefined, 200);
+  } finally {
+    while (created.length) {
+      const r = created.at(-1);
+      await call(
+        'DELETE',
+        `/daily-records/${r.id}`,
+        { version: r.version },
+        204,
+      );
+      created.pop();
+    }
+  }
+  if (tail) {
+    await wait(8000);
+    tail.kill();
+  }
+
+  const show = (title, map) => {
+    print(`\n${title}（毫秒）\n中位數　第 99 百分位　最大　次數　操作`);
+    for (const [name, v] of map)
+      print(
+        [percentile(v, 0.5), percentile(v, 0.99), Math.max(...v)]
+          .map((n) => n.toFixed(1))
+          .join('　'),
+        `　${v.length}　${name}`,
+      );
+  };
+  show('從這台電腦量到的回應時間', wall);
+  if (tail) {
+    show('Cloudflare 回報的運算時間，免費版上限 10', cpu);
+    print(
+      '\n異常：',
+      problems.size ? JSON.stringify(Object.fromEntries(problems)) : '沒有',
+    );
+    if (!cpu.size) print('沒有收到運算時間，這次量測不能用來判斷是否通過');
+  }
+  writeFileSync(`${DIR}measure.txt`, lines.join('\n') + '\n', { mode: 0o600 });
+  console.log(`\n結果已存到 ${DIR}measure.txt`);
+}
+
+if (!Object.hasOwn(commands, command ?? '')) {
+  console.log(`用法：npm run cloud -- [--local] <指令>
+  add <代碼>             新增一個人：建立資料庫、部署、產生密碼。中途失敗可以重跑
+  password <代碼>        換密碼（忘記、外流、恢復已停用的人）
+  disable <代碼>         停用，立刻無法登入，資料保留
+  list                   列出所有人
+  deploy                 更新所有資料庫結構，再更新程式
+  trial                  一次做完登入 Cloudflare、部署與量測，結果存成檔案
+  measure <代碼> <網址>  重複執行常用操作，回報運算時間
+  dev                    在這台電腦啟動（只能搭配 --local）
+加上 --local 只在這台電腦的模擬器執行，不需要 Cloudflare 帳號`);
+  process.exit(command ? 1 : 0);
+}
+try {
+  await commands[command]();
+} catch (e) {
+  if (!(e instanceof Stop)) throw e;
+  console.error(`錯誤：${e.message}`);
+  process.exitCode = 1;
+}

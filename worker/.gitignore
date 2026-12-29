@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+.vitest/
+# 每個人的代碼與資料庫編號、伺服器金鑰、備份
+.cloud/
