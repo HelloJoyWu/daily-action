@@ -1,0 +1,1 @@
+{ "name": "spike2", "main": "src/index.ts", "compatibility_date": "2026-08-04", "d1_databases": [ { "binding": "DB", "database_name": "s2", "database_id": "s2" } ] }

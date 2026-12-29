@@ -1,0 +1,5 @@
+{ "name": "spike", "main": "src/index.ts", "compatibility_date": "2026-08-04",
+  "d1_databases": [
+    { "binding": "DB_AMY", "database_name": "amy", "database_id": "amy" },
+    { "binding": "DB_BEN", "database_name": "ben", "database_id": "ben" } ],
+  "vars": { "SECRET": "spike-secret-not-real-0123456789abcdef" } }
