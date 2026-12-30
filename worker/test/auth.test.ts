@@ -29,7 +29,20 @@ const PROTECTED: [method: string, path: string][] = [
   ['POST', '/daily-records'],
   ['PATCH', '/daily-records/x'],
   ['DELETE', '/daily-records/x'],
+  ['GET', '/works'],
+  ['POST', '/works'],
+  ['GET', '/works/unscheduled'],
+  ['GET', '/works/x'],
+  ['PATCH', '/works/x'],
+  ['PATCH', '/works/x/status'],
+  ['DELETE', '/works/x'],
   ['GET', '/works/x/daily-records'],
+  ['GET', '/works/x/schedule'],
+  ['POST', '/works/x/schedule/preview'],
+  ['PUT', '/works/x/schedule'],
+  ['GET', '/holiday-calendar/coverage'],
+  ['GET', '/holiday-calendar/holidays?year=2026'],
+  ['GET', '/holiday-calendar/versions'],
   ['GET', '/not-exist'],
 ];
 
@@ -200,12 +213,26 @@ describe('登入與隔離', () => {
         content: '機密內容',
       })
     ).body;
+    const calendar = await app.importYear(2026);
+    const newWork = {
+      workTypeId: type.id,
+      title: '機密內容',
+      estimatedDurationDays: 1,
+      outputModes: ['ADD'],
+    };
+    const work = `/works/${(await app.post('/works', newWork)).body.id}`;
     const cookie = await app.enter('amy', 'amy-password');
     const tables = () =>
       Promise.all(
-        ['work_type', 'daily_record', 'session_guard'].map((t) =>
-          app.query(`SELECT * FROM ${t}`),
-        ),
+        [
+          'work_type',
+          'work',
+          'work_output_mode',
+          'planned_date',
+          'daily_record',
+          'batch_guard',
+          'session_guard',
+        ].map((t) => app.query(`SELECT * FROM ${t}`)),
       );
     const before = await tables();
     const requests: [string, string, unknown?][] = [
@@ -222,8 +249,36 @@ describe('登入與隔離', () => {
       ],
       ['PATCH', `/daily-records/${record.id}`, { version: 1, content: 'x' }],
       ['DELETE', `/daily-records/${record.id}`, { version: 1 }],
-      ['GET', `/works/${record.id}/daily-records`],
+      ['GET', '/works'],
+      ['POST', '/works', newWork],
+      ['GET', '/works/unscheduled'],
+      ['GET', work],
+      ['PATCH', work, { version: 1, title: 'x', outputModes: ['UPDATE'] }],
+      ['PATCH', `${work}/status`, { version: 1, status: 'COMPLETED' }],
+      ['DELETE', work, { version: 1 }],
+      ['GET', `${work}/daily-records`],
+      ['GET', `${work}/schedule`],
+      [
+        'POST',
+        `${work}/schedule/preview`,
+        { version: 1, startDate: '2026-12-01', estimatedDurationDays: 1 },
+      ],
+      [
+        'PUT',
+        `${work}/schedule`,
+        {
+          version: 1,
+          mode: 'MANUAL',
+          dates: [{ date: '2026-12-01' }],
+          calendarVersions: [{ year: 2026, versionId: calendar }],
+        },
+      ],
+      ['GET', '/holiday-calendar/coverage'],
+      ['GET', '/holiday-calendar/holidays?year=2026'],
+      ['GET', '/holiday-calendar/versions'],
     ];
+    // 新增 API 時兩份清單要一起更新
+    expect(requests).toHaveLength(PROTECTED.length - 1);
     const attempt = async () => {
       for (const [method, path, body] of requests) {
         const res = await app.send(method, path, {

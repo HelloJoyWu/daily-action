@@ -5,7 +5,14 @@ import { isValidIsoDate } from './taiwan-date.ts';
 /** 檢查並轉換一個欄位；不合格時拋出 Invalid */
 export type Rule<T> = (value: unknown, field: string) => T;
 
-class Invalid extends Error {}
+class Invalid extends Error {
+  /** 巢狀欄位的錯誤，例如 { 'dates.0.date': [...] } */
+  readonly fields: Record<string, string[]> | undefined;
+  constructor(message: string, fields?: Record<string, string[]>) {
+    super(message);
+    this.fields = fields;
+  }
+}
 
 type Parsed<R extends Record<string, Rule<unknown>>> = {
   [K in keyof R]: ReturnType<R[K]>;
@@ -19,6 +26,15 @@ export function parse<R extends Record<string, Rule<unknown>>>(
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     throw validationError({ body: ['內容必須是物件'] });
   }
+  const { result, fields } = check(input, rules);
+  if (Object.keys(fields).length) throw validationError(fields);
+  return result;
+}
+
+function check<R extends Record<string, Rule<unknown>>>(
+  input: object,
+  rules: R,
+): { result: Parsed<R>; fields: Record<string, string[]> } {
   const source = new Map(Object.entries(input));
   const fields: Record<string, string[]> = {};
   const result: Record<string, unknown> = {};
@@ -30,12 +46,75 @@ export function parse<R extends Record<string, Rule<unknown>>>(
       result[key] = rule(source.get(key), key);
     } catch (e) {
       if (!(e instanceof Invalid)) throw e;
-      fields[key] = [e.message];
+      Object.assign(fields, e.fields ?? { [key]: [e.message] });
     }
   }
-  if (Object.keys(fields).length) throw validationError(fields);
-  return result as Parsed<R>;
+  return { result: result as Parsed<R>, fields };
 }
+
+/** 物件的清單，uniqueKey 的值不可重複；超過 max 筆時不逐筆檢查，直接拋出 tooMany() */
+export const listOf =
+  <R extends Record<string, Rule<unknown>>>(
+    rules: R,
+    uniqueKey: keyof R & string,
+    max: number,
+    tooMany?: () => Error,
+  ): Rule<Parsed<R>[]> =>
+  (value, field) => {
+    if (!Array.isArray(value)) throw new Invalid(`${field} 必須是清單`);
+    if (value.length > max) {
+      throw tooMany?.() ?? new Invalid(`${field} 最多 ${max} 筆`);
+    }
+    const fields: Record<string, string[]> = {};
+    const seen = new Set<unknown>();
+    const items = value.map((item: unknown, i) => {
+      if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+        throw new Invalid(`${field} 的每個項目必須是物件`);
+      }
+      const checked = check(item, rules);
+      for (const [key, messages] of Object.entries(checked.fields)) {
+        fields[`${field}.${i}.${key}`] = messages;
+      }
+      seen.add(checked.result[uniqueKey]);
+      return checked.result;
+    });
+    if (Object.keys(fields).length) throw new Invalid('', fields);
+    if (seen.size !== items.length) {
+      throw new Invalid(`${field} 的 ${uniqueKey} 不可重複`);
+    }
+    return items;
+  };
+
+export const oneOf =
+  <T extends string>(...values: T[]): Rule<T> =>
+  (value, field) => {
+    if (!values.includes(value as T)) {
+      throw new Invalid(`${field} 必須是 ${values.join('、')} 其中之一`);
+    }
+    return value as T;
+  };
+
+/** 至少選一項、不可重複 */
+export const someOf =
+  <T extends string>(...values: T[]): Rule<T[]> =>
+  (value, field) => {
+    if (
+      !Array.isArray(value) ||
+      !value.length ||
+      new Set(value).size !== value.length ||
+      !value.every((v) => values.includes(v as T))
+    ) {
+      throw new Invalid(
+        `${field} 必須從 ${values.join('、')} 至少選一項，不可重複`,
+      );
+    }
+    return value as T[];
+  };
+
+export const flag: Rule<boolean> = (value, field) => {
+  if (typeof value !== 'boolean') throw new Invalid(`${field} 必須是布林值`);
+  return value;
+};
 
 /** 可以不提供，但提供時不可為 null */
 export const optional =
@@ -114,21 +193,23 @@ export const hours: Rule<number> = (value, field) => {
 };
 
 /** query string 只接受純數字，拒絕 "5abc"、"1e3"、空字串 */
-const queryInt =
-  (max: number, fallback: number): Rule<number> =>
+export const queryInt =
+  (min: number, max: number): Rule<number> =>
   (value, field) =>
-    value === undefined
-      ? fallback
-      : int(1, max)(
-          typeof value === 'string' && /^\d+$/.test(value)
-            ? Number(value)
-            : NaN,
-          field,
-        );
+    int(min, max)(
+      typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN,
+      field,
+    );
+
+/** 沒有提供時使用預設值 */
+export const withDefault =
+  <T>(rule: Rule<T>, fallback: T): Rule<T> =>
+  (value, field) =>
+    value === undefined ? fallback : rule(value, field);
 
 export const pageRules = {
-  page: queryInt(Number.MAX_SAFE_INTEGER, 1),
-  pageSize: queryInt(100, 20),
+  page: withDefault(queryInt(1, Number.MAX_SAFE_INTEGER), 1),
+  pageSize: withDefault(queryInt(1, 100), 20),
 };
 
 /** 超出 SQLite 整數範圍的頁數一定沒有資料，限制在安全範圍即可 */

@@ -1,6 +1,11 @@
 import { Hono } from 'hono/quick';
 import type { Env } from './env.ts';
-import { AppError, messageOf, validationError } from './errors.ts';
+import {
+  AppError,
+  messageOf,
+  validationError,
+  workTypeNotFound,
+} from './errors.ts';
 import {
   bodyOf,
   color,
@@ -14,9 +19,6 @@ import {
 
 const COLUMNS =
   'id, name, color, created_at AS createdAt, updated_at AS updatedAt';
-
-const notFound = () =>
-  new AppError(404, 'WORK_TYPE_NOT_FOUND', '找不到這個工作類型');
 
 /** 重複名稱與使用中不可刪除都由資料庫約束判斷，避免兩個請求同時通過檢查 */
 function translate(e: unknown): unknown {
@@ -96,7 +98,7 @@ export const workTypes = new Hono<Env>()
             c.get('now').toISOString(),
           ),
       ]);
-      if (!rows![0]) throw notFound();
+      if (!rows![0]) throw workTypeNotFound();
       return c.json(rows![0]);
     } catch (e) {
       throw translate(e);
@@ -109,7 +111,7 @@ export const workTypes = new Hono<Env>()
       const [rows] = await db.write([
         db.prepare('DELETE FROM work_type WHERE id = ? RETURNING id').bind(id),
       ]);
-      if (!rows![0]) throw notFound();
+      if (!rows![0]) throw workTypeNotFound();
     } catch (e) {
       throw translate(e);
     }

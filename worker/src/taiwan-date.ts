@@ -26,3 +26,5 @@ export function isValidIsoDate(value: string): boolean {
     dt.getUTCDate() === d
   );
 }
+
+export const yearOf = (value: string): number => Number(value.slice(0, 4));

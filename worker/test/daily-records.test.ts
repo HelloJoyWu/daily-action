@@ -56,10 +56,7 @@ async function insertWork(title = 'W') {
   return id;
 }
 const deleteWork = (id: string) =>
-  app.query(
-    `UPDATE work SET deleted_at = 't', version = version + 1 WHERE id = ?`,
-    [id],
-  );
+  app.del(`/works/${id}`, { version: 1 }).then((r) => expectStatus(r, 204));
 const plan = (id: string, date: string, cancelled = false) =>
   app.query(
     `INSERT INTO planned_date (id, work_id, date, source, state, cancel_reason, cancelled_at, created_at, updated_at)
@@ -775,7 +772,9 @@ describe('交易與並行', () => {
       const a = await create();
       const saving = patch(a.id, { version: 1, ...change });
       await new Promise((r) => setTimeout(r, 75));
+      app.state.writeDelay = 0; // 只延遲修改，不延遲刪除
       await interfere(a.id);
+      app.state.writeDelay = 150;
       const before = await rows('daily_record');
       const res = await saving;
       expect([res.status, res.body.code]).toEqual([404, code]);

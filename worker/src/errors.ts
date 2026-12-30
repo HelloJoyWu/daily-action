@@ -39,6 +39,9 @@ export const versionConflict = (subject: string, currentVersion: number) =>
 export const workNotFound = () =>
   new AppError(404, 'WORK_NOT_FOUND', '找不到這項工作');
 
+export const workTypeNotFound = () =>
+  new AppError(404, 'WORK_TYPE_NOT_FOUND', '找不到這個工作類型');
+
 export const messageOf = (e: unknown): string =>
   e instanceof Error ? `${e.message} ${messageOf(e.cause ?? '')}` : String(e);
 

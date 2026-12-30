@@ -12,7 +12,9 @@ import {
 } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { importSql } from '../src/holiday-csv.ts';
 import { deriveKey, ITERATIONS, passwordProblem } from '../src/password-key.ts';
+import { buildSyntheticCalendarCsv } from './synthetic-calendar.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
@@ -316,15 +318,30 @@ const commands = {
       base ?? readJson('url.json')?.url ?? stop('部署完成，但沒有取得網址');
     const password = randomPassword();
     try {
+      // 上次中斷時留下的資料
+      sql(name, CLEAR_WORKS);
+      // 自製的假日資料，只供計算 366 天排程，不是官方日曆
+      for (const year of [1900, 1901]) {
+        const { sql: statements } = await importSql({
+          content: new TextEncoder().encode(buildSyntheticCalendarCsv(year)),
+          fileName: '量測用.csv',
+          sourceName: '量測用，不是官方資料',
+        });
+        sql(name, statements.join('\n'));
+      }
       await savePassword(name, password, { quiet: true });
       await untilReady(url, name);
-      await measure(name, password, url);
+      await measure(name, password, url, { works: true });
     } finally {
-      sql(name, 'DELETE FROM account;');
+      sql(name, `DELETE FROM account; ${CLEAR_WORKS}`);
       console.log('\n量測用的帳號已停用');
     }
   },
 };
+
+/** 量測帳號專用：刪除工作只是標記，因此直接清空 */
+const CLEAR_WORKS =
+  'DELETE FROM planned_date; DELETE FROM work_output_mode; DELETE FROM daily_record; DELETE FROM work; DELETE FROM work_type;';
 
 const loggedIn = () =>
   spawnSync('npx', ['wrangler', 'whoami', '--json'], {
@@ -347,7 +364,7 @@ async function untilReady(url, name) {
 }
 
 /** 閒置測試：真正的 Cloudflare 才有意義 */
-const [IDLE_ROUNDS, IDLE_MS] = local ? [1, 0] : [5, 2 * 60_000];
+const [IDLE_ROUNDS, IDLE_MS] = local ? [2, 0] : [6, 2 * 60_000];
 
 /** 編號不同的同一種操作合併計算。Cloudflare 的紀錄會把編號換成 REDACTED */
 const operation = (method, path) =>
@@ -359,8 +376,8 @@ const percentile = (values, p) =>
   ];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** 重複執行常用操作，回報運算時間與錯誤。使用真實帳號，過程中新增的紀錄最後會刪除 */
-async function measure(code, password, url) {
+/** 重複執行常用操作，回報運算時間與錯誤。過程中新增的紀錄最後會刪除。works：另外量測工作與排程，會留下資料，只能用在量測帳號 */
+async function measure(code, password, url, { works = false } = {}) {
   const base = `${new URL(url).origin}/api/v1.1`;
   const lines = [`時間：${new Date().toISOString()}　網址：${base}`];
   const print = (...parts) => {
@@ -503,19 +520,22 @@ async function measure(code, password, url) {
       );
     for (let i = 0; i < COUNT; i++)
       await call('GET', '/work-types', undefined, 200);
+    const preview = works && (await measureWorks(call));
     // 朋友不會一直使用，閒置後第一次打開才是常見情況
     for (let i = 0; i < IDLE_ROUNDS; i++) {
       console.log(
         `閒置測試 ${i + 1}/${IDLE_ROUNDS}，等待 ${IDLE_MS / 60_000} 分鐘…`,
       );
       await wait(IDLE_MS);
-      await call(
-        'GET',
-        `/daily-records?date=${day(i)}`,
-        undefined,
-        200,
-        '【閒置後第一次】',
-      );
+      if (preview && i % 2) await preview('【閒置後第一次】');
+      else
+        await call(
+          'GET',
+          `/daily-records?date=${day(i)}`,
+          undefined,
+          200,
+          '【閒置後第一次】',
+        );
     }
   } finally {
     while (created.length) {
@@ -562,6 +582,90 @@ async function measure(code, password, url) {
   }
   writeFileSync(`${DIR}measure.txt`, lines.join('\n') + '\n', { mode: 0o600 });
   console.log(`\n結果已存到 ${DIR}measure.txt`);
+}
+
+/** 工作與 366 天排程。每次儲存約寫入數千列，次數不能太多，免費版每天上限 10 萬列 */
+async function measureWorks(call) {
+  const type = await call(
+    'POST',
+    '/work-types',
+    { name: '量測用', color: '#1E88E5' },
+    201,
+  );
+  const list = [];
+  for (let i = 0; i < 30; i++)
+    list.push(
+      await call(
+        'POST',
+        '/works',
+        {
+          workTypeId: type.id,
+          title: `量測用工作 ${i}`,
+          estimatedDurationDays: 366,
+          outputModes: ['ADD', 'UPDATE'],
+        },
+        201,
+      ),
+    );
+  for (const [i, w] of list.entries())
+    list[i] = await call(
+      'PATCH',
+      `/works/${w.id}`,
+      { version: w.version, title: '改過的標題', outputModes: ['ADD'] },
+      200,
+    );
+  for (let i = 0; i < 50; i++) await call('GET', '/works', undefined, 200);
+  for (let i = 0; i < 50; i++)
+    await call('GET', '/works/unscheduled', undefined, 200);
+  for (let i = 0; i < 50; i++)
+    await call('GET', '/holiday-calendar/holidays?year=1900', undefined, 200);
+
+  let work = list[0];
+  const params = () => ({
+    version: work.version,
+    startDate: '1900-01-01',
+    estimatedDurationDays: 366,
+  });
+  const preview = (note = '') =>
+    call(
+      'POST',
+      `/works/${work.id}/schedule/preview`,
+      params(),
+      200,
+      `${note}366 天 `,
+    );
+  for (let i = 0; i < 50; i++) await preview();
+  const save = async (body, note) => {
+    ({ work } = await call(
+      'PUT',
+      `/works/${work.id}/schedule`,
+      { version: work.version, ...body },
+      200,
+      note,
+    ));
+  };
+  for (let i = 0; i < 8; i++) {
+    const p = await preview();
+    await save(
+      {
+        ...params(),
+        mode: 'AUTO',
+        dates: p.dates.map((date) => ({ date })),
+        calendarVersions: p.calendarVersions,
+      },
+      '366 天 ',
+    );
+    await call('GET', `/works/${work.id}/schedule`, undefined, 200);
+    await save({ mode: 'MANUAL', dates: [], calendarVersions: [] }, '清空 ');
+  }
+  for (const w of list.slice(1))
+    await call(
+      'PATCH',
+      `/works/${w.id}/status`,
+      { version: w.version, status: 'COMPLETED' },
+      200,
+    );
+  return preview;
 }
 
 if (!Object.hasOwn(commands, command ?? '')) {

@@ -4,6 +4,11 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { createHmac, randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { unstable_splitSqlQuery as splitSql } from 'wrangler';
+import {
+  buildSyntheticCalendarCsv,
+  type CalendarOptions,
+} from '../../scripts/synthetic-calendar.ts';
+import { importSql } from '../../src/holiday-csv.ts';
 import { deriveKey } from '../../src/password-key.ts';
 
 export const API = '/api/v1.1';
@@ -98,6 +103,32 @@ export async function startApp(codes = ['amy', 'ben']) {
     );
   }
 
+  let importSeq = 0;
+  /** 匯入自製的假日資料。每次備註不同，因此都是新版本 */
+  async function importYear(
+    year: number,
+    options: CalendarOptions = {},
+    code = codes[0]!,
+  ) {
+    const csv = buildSyntheticCalendarCsv(year, {
+      ...options,
+      holidays: {
+        [`${year}-01-01`]: `元旦${importSeq++}`,
+        ...options.holidays,
+      },
+    });
+    return importCsv(csv, code);
+  }
+  async function importCsv(csv: string, code = codes[0]!) {
+    const { versionId, sql } = await importSql({
+      content: new TextEncoder().encode(csv),
+      fileName: `it's.csv`,
+    });
+    const d1 = await db(code);
+    await d1.batch(sql.map((s) => d1.prepare(s)));
+    return versionId;
+  }
+
   const state = {
     now: undefined as string | undefined,
     writeDelay: 0,
@@ -167,11 +198,15 @@ export async function startApp(codes = ['amy', 'ben']) {
     enter,
     keyFor,
     setPassword,
+    importYear,
+    importCsv,
     get: <T = any>(path: string, o?: Options) => send<T>('GET', path, o),
     post: <T = any>(path: string, body: unknown, o?: Options) =>
       send<T>('POST', path, { body, ...o }),
     patch: <T = any>(path: string, body: unknown, o?: Options) =>
       send<T>('PATCH', path, { body, ...o }),
+    put: <T = any>(path: string, body: unknown, o?: Options) =>
+      send<T>('PUT', path, { body, ...o }),
     del: <T = any>(path: string, body?: unknown, o?: Options) =>
       send<T>('DELETE', path, { body, ...o }),
     stop: () => mf.dispose(),

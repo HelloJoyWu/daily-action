@@ -4,8 +4,11 @@ import { auth, requireLogin, sameSiteOnly } from './auth.ts';
 import { dailyRecords, listByWork } from './daily-records.ts';
 import type { Ctx, Env } from './env.ts';
 import { AppError, toAppError } from './errors.ts';
+import { holidayCalendar } from './holidays.ts';
+import { schedule } from './schedule.ts';
 import { taiwanToday } from './taiwan-date.ts';
 import { workTypes } from './work-types.ts';
+import { works } from './works.ts';
 
 export const API_PREFIX = '/api/v1.1';
 /** migrations/ 最後一個檔名；資料庫結構較舊時，系統狀態頁會顯示尚未更新 */
@@ -57,7 +60,10 @@ export function createApp(now: (c: Ctx) => Date = () => new Date()) {
   app.get('/health', health);
   app.route('/work-types', workTypes);
   app.route('/daily-records', dailyRecords);
+  app.route('/works', works);
+  app.route('/works/:id/schedule', schedule);
   app.get('/works/:id/daily-records', listByWork);
+  app.route('/holiday-calendar', holidayCalendar);
 
   app.notFound((c) =>
     c.json(new AppError(404, 'NOT_FOUND', '找不到請求的資源').body(), 404),
