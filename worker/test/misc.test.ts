@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LATEST_MIGRATION } from '../src/app.ts';
 import { AppError, toAppError } from '../src/errors.ts';
+import { SessionDb } from '../src/session-db.ts';
 import { isValidIsoDate, taiwanToday } from '../src/taiwan-date.ts';
 import { startApp, type App } from './support/harness.ts';
 
@@ -27,6 +28,10 @@ describe('系統狀態', () => {
       pendingMigrations: true,
     });
   });
+});
+
+it('沒有登入標記時不能建立資料庫連線物件', () => {
+  expect(() => new SessionDb({} as D1Database, '')).toThrow('登入已失效');
 });
 
 it('LATEST_MIGRATION 與 migrations 資料夾一致', () => {

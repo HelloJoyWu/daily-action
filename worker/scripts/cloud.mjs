@@ -225,10 +225,10 @@ async function savePassword(name, password, { quiet = false } = {}) {
   const verifier = createHmac('sha256', secret())
     .update(`verifier|${key}`)
     .digest('hex');
-  // 三個值都是程式產生的十六進位文字或整數
+  // 全部都是程式產生的十六進位文字或整數
   sql(
     name,
-    `INSERT OR REPLACE INTO account (id, salt, iterations, verifier) VALUES (1, '${salt}', ${ITERATIONS}, '${verifier}');`,
+    `INSERT OR REPLACE INTO account (id, salt, iterations, verifier, session_tag) VALUES (1, '${salt}', ${ITERATIONS}, '${verifier}', '${randomBytes(16).toString('hex')}');`,
   );
   if (quiet) return;
   console.log(
@@ -346,6 +346,13 @@ async function untilReady(url, name) {
   stop('網址 5 分鐘內沒有生效，請稍後再執行一次');
 }
 
+/** 閒置測試：真正的 Cloudflare 才有意義 */
+const [IDLE_ROUNDS, IDLE_MS] = local ? [1, 0] : [5, 2 * 60_000];
+
+/** 編號不同的同一種操作合併計算。Cloudflare 的紀錄會把編號換成 REDACTED */
+const operation = (method, path) =>
+  `${method} ${path.replace(/\?.*/, '').replace(/[0-9a-f-]{36}|REDACTED/, ':id')}`;
+
 const percentile = (values, p) =>
   values.toSorted((a, b) => a - b)[
     Math.min(values.length - 1, Math.ceil(values.length * p) - 1)
@@ -383,7 +390,8 @@ async function measure(code, password, url) {
           const e = JSON.parse(buffer.slice(0, i + 2));
           const { method, url } = e.event?.request ?? {};
           if (!url) continue;
-          const name = `${method} ${new URL(url).pathname.replace('/api/v1.1', '').replace(/[0-9a-f-]{36}/, ':id')}`;
+          const isCold = JSON.stringify(e.logs ?? []).includes('cold start');
+          const name = `${isCold ? '【冷啟動】' : ''}${operation(method, new URL(url).pathname.replace('/api/v1.1', ''))}`;
           if (typeof e.cpuTime === 'number')
             cpu.set(name, [...(cpu.get(name) ?? []), e.cpuTime]);
           if (e.outcome !== 'ok')
@@ -404,8 +412,11 @@ async function measure(code, password, url) {
   }
 
   const wall = new Map();
+  /** 其中等待資料庫的時間，由伺服器回報 */
+  const database = new Map();
+  let databaseColo = '';
   let cookie = '';
-  async function call(method, path, body, expected) {
+  async function call(method, path, body, expected, note = '') {
     const start = performance.now();
     const res = await fetch(base + path, {
       method,
@@ -417,8 +428,16 @@ async function measure(code, password, url) {
       body: body && JSON.stringify(body),
     });
     const text = await res.text();
-    const name = `${method} ${path.replace(/\?.*/, '').replace(/[0-9a-f-]{36}/, ':id')}`;
+    const name = `${note}${operation(method, path)}`;
     wall.set(name, [...(wall.get(name) ?? []), performance.now() - start]);
+    const timing = /dur=([\d.]+);desc="(\d+)x (\w*)"/.exec(
+      res.headers.get('server-timing') ?? '',
+    );
+    if (timing) {
+      const key = `${name}（來回 ${timing[2]} 次）`;
+      database.set(key, [...(database.get(key) ?? []), Number(timing[1])]);
+      databaseColo = timing[3] || databaseColo;
+    }
     if (res.status !== expected)
       stop(
         `${name} 預期 ${expected}，收到 ${res.status}：${text.slice(0, 300)}`,
@@ -429,6 +448,21 @@ async function measure(code, password, url) {
         .map((c) => c.split(';')[0])
         .join('; ');
     return text && JSON.parse(text);
+  }
+
+  // 只到最近的 Cloudflare 機房、不執行程式的時間，是所有操作的下限
+  let colo = '';
+  for (let i = 0; i < 20 && !local; i++) {
+    const start = performance.now();
+    const text = await fetch(new URL('/cdn-cgi/trace', base)).then(
+      (x) => x.text(),
+      () => '',
+    );
+    colo = /^colo=(\w+)/m.exec(text)?.[1] ?? colo;
+    wall.set('到 Cloudflare 機房', [
+      ...(wall.get('到 Cloudflare 機房') ?? []),
+      performance.now() - start,
+    ]);
   }
 
   const created = [];
@@ -469,9 +503,24 @@ async function measure(code, password, url) {
       );
     for (let i = 0; i < COUNT; i++)
       await call('GET', '/work-types', undefined, 200);
+    // 朋友不會一直使用，閒置後第一次打開才是常見情況
+    for (let i = 0; i < IDLE_ROUNDS; i++) {
+      console.log(
+        `閒置測試 ${i + 1}/${IDLE_ROUNDS}，等待 ${IDLE_MS / 60_000} 分鐘…`,
+      );
+      await wait(IDLE_MS);
+      await call(
+        'GET',
+        `/daily-records?date=${day(i)}`,
+        undefined,
+        200,
+        '【閒置後第一次】',
+      );
+    }
   } finally {
     while (created.length) {
       const r = created.at(-1);
+      // Node.js 對帶內容的 DELETE 每次都重新連線，回應時間會比瀏覽器長
       await call(
         'DELETE',
         `/daily-records/${r.id}`,
@@ -496,7 +545,13 @@ async function measure(code, password, url) {
         `　${v.length}　${name}`,
       );
   };
+  if (colo || databaseColo)
+    print(
+      `\n連到的機房：${colo || '不明'}　資料庫所在機房：${databaseColo || '不明'}`,
+    );
   show('從這台電腦量到的回應時間', wall);
+  print('（DELETE 含每次重新連線的時間，瀏覽器不會）');
+  show('其中等待資料庫的時間', database);
   if (tail) {
     show('Cloudflare 回報的運算時間，免費版上限 10', cpu);
     print(

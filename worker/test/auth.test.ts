@@ -137,9 +137,8 @@ describe('登入與隔離', () => {
 
   it('AUTH-03：竄改代碼、期限、簽章或格式都不能用', async () => {
     const good = await app.enter('amy', 'amy-password');
-    const [, code, expires, mac] = /__Host-worklog=(\w+)\.(\d+)\.(\w+)/.exec(
-      good,
-    )!;
+    const [, code, expires, tag, mac] =
+      /__Host-worklog=(\w+)\.(\d+)\.(\w+)\.(\w+)/.exec(good)!;
     const status = async (value: string, user = 'amy') =>
       (
         await app.get('/health', {
@@ -150,19 +149,24 @@ describe('登入與隔離', () => {
           },
         })
       ).status;
-    expect(await status(`${code}.${expires}.${mac}`)).toBe(200);
-    expect(await status(`ben.${expires}.${mac}`, 'ben')).toBe(401);
-    expect(await status(`${code}.${Number(expires) + 1}.${mac}`)).toBe(401);
+    const rest = `${tag}.${mac}`;
+    expect(await status(`${code}.${expires}.${rest}`)).toBe(200);
+    expect(await status(`ben.${expires}.${rest}`, 'ben')).toBe(401);
+    expect(await status(`${code}.${Number(expires) + 1}.${rest}`)).toBe(401);
     for (const bad of [
       '',
       'amy',
       `amy.${expires}`,
-      `amy.${expires}.`,
-      `amy.${expires}.${mac}.x`,
-      `amy.${expires}.${mac!.slice(1)}`,
-      `amy.1e99.${mac}`,
-      `amy.-1.${mac}`,
-      `AMY.${expires}.${mac}`,
+      `amy.${expires}.${tag}`,
+      `amy.${expires}.${tag}.`,
+      `amy.${expires}..${mac}`,
+      `amy.${expires}.${mac}`,
+      `amy.${expires}.${rest}.x`,
+      `amy.${expires}.${'0'.repeat(32)}.${mac}`,
+      `amy.${expires}.${tag}.${mac!.slice(1)}`,
+      `amy.1e99.${rest}`,
+      `amy.-1.${rest}`,
+      `AMY.${expires}.${rest}`,
     ]) {
       expect(await status(bad), bad).toBe(401);
     }
@@ -183,6 +187,68 @@ describe('登入與隔離', () => {
     expect((await app.login('amy', 'amy-password')).status).toBe(401);
     await app.query('DELETE FROM account');
     expect(await status()).toBe(401);
+  });
+
+  it('AUTH-03：失效後，每一支 API 的正常請求都讀不到也寫不進去', async () => {
+    const type = (
+      await app.post('/work-types', { name: '原本', color: '#112233' })
+    ).body;
+    const record = (
+      await app.post('/daily-records', {
+        date: '2026-12-01',
+        durationHours: 1,
+        content: '機密內容',
+      })
+    ).body;
+    const cookie = await app.enter('amy', 'amy-password');
+    const tables = () =>
+      Promise.all(
+        ['work_type', 'daily_record', 'session_guard'].map((t) =>
+          app.query(`SELECT * FROM ${t}`),
+        ),
+      );
+    const before = await tables();
+    const requests: [string, string, unknown?][] = [
+      ['GET', '/health'],
+      ['GET', '/work-types'],
+      ['POST', '/work-types', { name: '新的', color: '#000000' }],
+      ['PATCH', `/work-types/${type.id}`, { name: '改掉' }],
+      ['DELETE', `/work-types/${type.id}`],
+      ['GET', '/daily-records?date=2026-12-01'],
+      [
+        'POST',
+        '/daily-records',
+        { date: '2026-12-02', durationHours: 1, content: 'x' },
+      ],
+      ['PATCH', `/daily-records/${record.id}`, { version: 1, content: 'x' }],
+      ['DELETE', `/daily-records/${record.id}`, { version: 1 }],
+      ['GET', `/works/${record.id}/daily-records`],
+    ];
+    const attempt = async () => {
+      for (const [method, path, body] of requests) {
+        const res = await app.send(method, path, {
+          as: null,
+          body,
+          headers: { cookie, 'x-worklog-user': 'amy' },
+        });
+        expect([method, path, res.status, res.body.code]).toEqual([
+          method,
+          path,
+          401,
+          'LOGIN_REQUIRED',
+        ]);
+        expect(res.text).not.toContain('機密內容');
+        expect(res.cookies).toEqual([]);
+      }
+      expect(await tables()).toEqual(before);
+    };
+    at(5 * DAY); // 已到順延時間，失效的登入也不能換到新的憑證
+    await app.setPassword('amy', 'another-password');
+    await attempt();
+    await app.query("UPDATE account SET session_tag = ''");
+    await attempt();
+    await app.query('DELETE FROM account');
+    await attempt();
   });
 
   it('30 天沒使用要重新登入；使用中每天順延一次', async () => {

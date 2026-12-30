@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono } from 'hono/quick';
 import type { Ctx, Env } from './env.ts';
 import {
   AppError,
@@ -7,6 +7,7 @@ import {
   versionConflict,
   workNotFound,
 } from './errors.ts';
+import type { SessionDb } from './session-db.ts';
 import { taiwanToday } from './taiwan-date.ts';
 import {
   bodyOf,
@@ -68,20 +69,18 @@ const toResponse = ({ tenths, ...r }: RecordRow) => ({
 const notFound = () =>
   new AppError(404, 'DAILY_RECORD_NOT_FOUND', '找不到這筆工作紀錄');
 
-const findRecord = (db: D1Database, id: string) =>
+const findRecord = (db: SessionDb, id: string) =>
   db
     .prepare(
       `SELECT ${COLUMNS} FROM daily_record r LEFT JOIN work w ON w.id = r.work_id
        WHERE r.id = ? AND ${VISIBLE}`,
     )
-    .bind(id)
-    .first<RecordRow>();
+    .bind(id);
 
-const workExists = async (db: D1Database, id: string) =>
-  (await db
-    .prepare('SELECT 1 FROM work WHERE id = ? AND deleted_at IS NULL')
-    .bind(id)
-    .first()) !== null;
+const findWork = (db: SessionDb, id: string | null) =>
+  db
+    .prepare('SELECT id FROM work WHERE id = ? AND deleted_at IS NULL')
+    .bind(id);
 
 function assertNotFuture(c: Ctx, day: string): void {
   const today = taiwanToday(c.get('now'));
@@ -99,25 +98,30 @@ function assertNotFuture(c: Ctx, day: string): void {
 
 /** 將資料庫觸發器的錯誤轉成說明；時數在退回後重新查詢，不含本筆 */
 async function translate(
-  db: D1Database,
+  db: SessionDb,
   e: unknown,
-  day: string,
-  excludeId: string,
+  id: string,
+  newDate?: string,
 ): Promise<unknown> {
   const message = messageOf(e);
   if (message.includes('WORK_NOT_FOUND')) return workNotFound();
   if (!message.includes('DAILY_HOURS_EXCEEDED')) return e;
-  const recorded =
-    (await db
+  // 沒有改日期時，日期就是這筆紀錄原本的日期
+  const [rows] = await db.read<{ day: string; tenths: number }>([
+    db
       .prepare(
-        `SELECT SUM(r.tenths) AS n FROM daily_record r LEFT JOIN work w ON w.id = r.work_id
-         WHERE r.date = ? AND r.id <> ? AND ${VISIBLE}`,
+        `WITH target AS (SELECT COALESCE(?2, (SELECT date FROM daily_record WHERE id = ?1)) AS day)
+         SELECT day, (
+           SELECT COALESCE(SUM(r.tenths), 0) FROM daily_record r LEFT JOIN work w ON w.id = r.work_id
+           WHERE r.date = day AND r.id <> ?1 AND ${VISIBLE}
+         ) AS tenths FROM target`,
       )
-      .bind(day, excludeId)
-      .first<number>('n')) ?? 0;
+      .bind(id, newDate ?? null),
+  ]);
+  const { day, tenths } = rows![0]!;
   const [recordedHours, remainingHours] = [
-    recorded / 10,
-    (MAX_TENTHS - recorded) / 10,
+    tenths / 10,
+    (MAX_TENTHS - tenths) / 10,
   ];
   return new AppError(
     422,
@@ -127,17 +131,23 @@ async function translate(
   );
 }
 
-/** 沒有改到任何一列時，說明是已不存在還是版本過期 */
-async function explainMiss(db: D1Database, id: string): Promise<AppError> {
-  const current = await findRecord(db, id);
-  return current ? versionConflict('這筆紀錄', current.version) : notFound();
+/** 找不到、所屬工作已刪除、版本過期時拋出錯誤 */
+function assertCurrent(
+  row: RecordRow | undefined,
+  expected: number,
+): RecordRow {
+  if (!row) throw notFound();
+  if (row.version !== expected) {
+    throw versionConflict('這筆紀錄', row.version);
+  }
+  return row;
 }
 
 export const dailyRecords = new Hono<Env>()
   .get('/', async (c) => {
     const { date: day } = queryOf(c, { date });
     const db = c.get('db');
-    const [records, planned] = await db.batch([
+    const [records, planned] = await db.read([
       db
         .prepare(
           `SELECT ${COLUMNS}, w.title, w.status, w.work_type_id AS workTypeId
@@ -153,7 +163,7 @@ export const dailyRecords = new Hono<Env>()
         )
         .bind(day),
     ]);
-    const rows = records!.results as (RecordRow & Omit<WorkRow, 'id'>)[];
+    const rows = records as unknown as (RecordRow & Omit<WorkRow, 'id'>)[];
     const total = rows.reduce((n, r) => n + r.tenths, 0);
     return c.json({
       date: day,
@@ -168,7 +178,7 @@ export const dailyRecords = new Hono<Env>()
           workTypeId: r.workTypeId,
         },
       })),
-      plannedWorks: planned!.results,
+      plannedWorks: planned,
     });
   })
   .post('/', async (c) => {
@@ -184,27 +194,29 @@ export const dailyRecords = new Hono<Env>()
       assertNotFuture(c, dto.date);
     } catch (e) {
       // 兩個問題同時存在時，先說明工作不存在
-      throw workId && !(await workExists(db, workId)) ? workNotFound() : e;
+      const [work] = await db.read([findWork(db, workId)]);
+      throw workId && !work!.length ? workNotFound() : e;
     }
     const id = crypto.randomUUID();
     try {
-      const row = await db
-        .prepare(
-          `INSERT INTO daily_record AS r (id, work_id, date, tenths, content, created_at, updated_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6) RETURNING ${COLUMNS.replaceAll('r.', '')}`,
-        )
-        .bind(
-          id,
-          workId,
-          dto.date,
-          dto.durationHours,
-          dto.content,
-          c.get('now').toISOString(),
-        )
-        .first<RecordRow>();
-      return c.json(toResponse(row!), 201);
+      const [rows] = await db.write<RecordRow>([
+        db
+          .prepare(
+            `INSERT INTO daily_record (id, work_id, date, tenths, content, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6) RETURNING ${COLUMNS.replaceAll('r.', '')}`,
+          )
+          .bind(
+            id,
+            workId,
+            dto.date,
+            dto.durationHours,
+            dto.content,
+            c.get('now').toISOString(),
+          ),
+      ]);
+      return c.json(toResponse(rows![0]!), 201);
     } catch (e) {
-      throw await translate(db, e, dto.date, id);
+      throw await translate(db, e, id, dto.date);
     }
   })
   .patch('/:id', async (c) => {
@@ -220,70 +232,73 @@ export const dailyRecords = new Hono<Env>()
       throw validationError({ body: ['至少提供一個要修改的欄位'] });
     }
     const db = c.get('db');
-    const current = await findRecord(db, id);
-    if (!current) throw notFound();
-    if (current.version !== expected) {
-      throw versionConflict('這筆紀錄', current.version);
-    }
-    const next = {
-      workId: change.workId === undefined ? current.workId : change.workId,
-      date: change.date ?? current.date,
-      tenths: change.durationHours ?? current.tenths,
-      content: change.content ?? current.content,
-    };
-    if (
-      next.workId !== current.workId &&
-      next.workId &&
-      !(await workExists(db, next.workId))
-    ) {
-      throw workNotFound();
-    }
-    if (
-      Object.entries(next).every(
-        ([k, v]) => v === current[k as keyof RecordRow],
-      )
-    ) {
-      return c.json(toResponse(current));
-    }
-    if (next.date !== current.date) assertNotFuture(c, next.date);
-
-    let row: RecordRow | null;
     try {
-      // 上面的檢查只為了說明原因；是否真的寫入由版本條件與觸發器決定
-      row = await db
-        .prepare(
-          `UPDATE daily_record SET work_id = ?3, date = ?4, tenths = ?5, content = ?6,
-             version = version + 1, updated_at = ?7
-           WHERE id = ?1 AND version = ?2 AND ${VISIBLE_SELF}
-           RETURNING ${COLUMNS.replaceAll('r.', '')}`,
-        )
-        .bind(
-          id,
-          expected,
-          next.workId,
-          next.date,
-          next.tenths,
-          next.content,
-          c.get('now').toISOString(),
-        )
-        .first<RecordRow>();
+      if (change.date) assertNotFuture(c, change.date);
     } catch (e) {
-      throw await translate(db, e, next.date, id);
+      // 先說明紀錄或工作的問題，最後才是日期
+      const [record, work] = await db.read([
+        findRecord(db, id),
+        findWork(db, change.workId ?? null),
+      ]);
+      const current = assertCurrent(
+        record![0] as unknown as RecordRow | undefined,
+        expected,
+      );
+      if (change.workId && change.workId !== current.workId && !work!.length) {
+        throw workNotFound();
+      }
+      throw e;
     }
-    if (!row) throw await explainMiss(db, id);
-    return c.json(toResponse(row));
+
+    let updated: RecordRow[] | undefined;
+    let current: RecordRow[] | undefined;
+    try {
+      // 未提供的欄位維持原值；全部相同時不寫入、不增版。
+      // 版本、工作是否存在、單日上限都在寫入的同時判斷
+      [updated, current] = await db.write<RecordRow>([
+        db
+          .prepare(
+            `UPDATE daily_record SET
+               work_id = CASE WHEN ?3 THEN ?4 ELSE work_id END,
+               date = COALESCE(?5, date), tenths = COALESCE(?6, tenths),
+               content = COALESCE(?7, content), version = version + 1, updated_at = ?8
+             WHERE id = ?1 AND version = ?2 AND ${VISIBLE_SELF} AND (
+               (?3 AND work_id IS NOT ?4) OR date <> COALESCE(?5, date)
+               OR tenths <> COALESCE(?6, tenths) OR content <> COALESCE(?7, content))
+             RETURNING ${COLUMNS.replaceAll('r.', '')}`,
+          )
+          .bind(
+            id,
+            expected,
+            change.workId === undefined ? 0 : 1,
+            change.workId ?? null,
+            change.date ?? null,
+            change.durationHours ?? null,
+            change.content ?? null,
+            c.get('now').toISOString(),
+          ),
+        findRecord(db, id),
+      ]);
+    } catch (e) {
+      throw await translate(db, e, id, change.date);
+    }
+    return c.json(
+      toResponse(updated![0] ?? assertCurrent(current![0], expected)),
+    );
   })
   .delete('/:id', async (c) => {
     const id = idOf(c);
     const { version: expected } = await bodyOf(c, { version });
     const db = c.get('db');
-    const row = await db
-      .prepare(
-        `DELETE FROM daily_record WHERE id = ? AND version = ? AND ${VISIBLE_SELF} RETURNING id`,
-      )
-      .bind(id, expected)
-      .first();
-    if (!row) throw await explainMiss(db, id);
+    const [deleted, current] = await db.write<RecordRow>([
+      db
+        .prepare(
+          `DELETE FROM daily_record WHERE id = ? AND version = ? AND ${VISIBLE_SELF} RETURNING id`,
+        )
+        .bind(id, expected),
+      findRecord(db, id),
+    ]);
+    if (!deleted![0]) assertCurrent(current![0], expected);
     return c.body(null, 204);
   });
 
@@ -292,10 +307,8 @@ export async function listByWork(c: Ctx) {
   const id = idOf(c);
   const query = queryOf(c, pageRules);
   const db = c.get('db');
-  const [work, items, summary] = await db.batch<Record<string, unknown>>([
-    db
-      .prepare('SELECT 1 FROM work WHERE id = ? AND deleted_at IS NULL')
-      .bind(id),
+  const [work, items, summary] = await db.read([
+    findWork(db, id),
     db
       .prepare(
         `SELECT ${COLUMNS} FROM daily_record r WHERE r.work_id = ?
@@ -308,10 +321,10 @@ export async function listByWork(c: Ctx) {
       )
       .bind(id),
   ]);
-  if (!work!.results.length) throw workNotFound();
-  const { total, tenths } = summary!.results[0]!;
+  if (!work!.length) throw workNotFound();
+  const { total, tenths } = summary![0]!;
   return c.json({
-    items: (items!.results as unknown as RecordRow[]).map(toResponse),
+    items: (items as unknown as RecordRow[]).map(toResponse),
     ...query,
     total,
     totalHours: Number(tenths) / 10,

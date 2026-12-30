@@ -1,12 +1,15 @@
-import { Hono, type MiddlewareHandler } from 'hono';
+import type { MiddlewareHandler } from 'hono';
+import { Hono } from 'hono/quick';
 import { databaseOf, decoyQuery, type Ctx, type Env } from './env.ts';
 import { AppError } from './errors.ts';
 import { ITERATIONS, toHex } from './password-key.ts';
+import { loginRequired, SessionDb } from './session-db.ts';
 import { bodyOf, queryOf, type Rule } from './validation.ts';
 
 /**
- * 登入規則同 CR-2026-12-24-01。登入憑證是簽章過的 cookie，伺服器不保存；
- * 簽章包含密碼驗證值，換密碼或停用後舊的登入立刻失效。
+ * 登入規則同 CR-2026-12-24-01。登入憑證是簽章過的 cookie：代碼.期限.標記.簽章。
+ * 簽章不必查資料庫就能驗證；標記每次設定密碼都會更換，由 SessionDb 在讀寫時核對，
+ * 換密碼或停用後舊的登入立刻失效。
  */
 const DAY = 86_400_000;
 const SESSION_MS = 30 * DAY;
@@ -58,8 +61,8 @@ const sign = (
   env: Env['Bindings'],
   code: string,
   expires: number,
-  verifier: string,
-) => hmac(env, `session|${code}|${expires}|${verifier}`);
+  tag: string,
+) => hmac(env, `session|${code}|${expires}|${tag}`);
 
 function cookie(c: Ctx, name: string): string | undefined {
   return (c.req.header('cookie') ?? '')
@@ -68,16 +71,14 @@ function cookie(c: Ctx, name: string): string | undefined {
     ?.slice(name.length + 1);
 }
 
-async function setLogin(c: Ctx, code: string, verifier: string): Promise<void> {
+async function setLogin(c: Ctx, code: string, tag: string): Promise<void> {
   const expires = c.get('now').getTime() + SESSION_MS;
   const age = `Path=/; Max-Age=${SESSION_MS / 1000}; Secure; SameSite=Lax`;
-  const mac = await sign(c.env, code, expires, verifier);
+  const mac = await sign(c.env, code, expires, tag);
   c.header(
     'Set-Cookie',
-    `${COOKIE}=${code}.${expires}.${mac}; ${age}; HttpOnly`,
-    {
-      append: true,
-    },
+    `${COOKIE}=${code}.${expires}.${tag}.${mac}; ${age}; HttpOnly`,
+    { append: true },
   );
   c.header('Set-Cookie', `${NAME_COOKIE}=${code}; ${age}`, { append: true });
 }
@@ -92,32 +93,24 @@ export const sameSiteOnly: MiddlewareHandler<Env> = async (c, next) => {
   await next();
 };
 
-/** 確認登入，並選定這個人的資料庫。之後的程式拿不到其他人的資料庫 */
+/** 確認登入憑證，並選定這個人的資料庫。之後的程式拿不到其他人的資料庫 */
 export const requireLogin: MiddlewareHandler<Env> = async (c, next) => {
-  const loginRequired = () =>
-    new AppError(401, 'LOGIN_REQUIRED', '登入已失效，請重新整理頁面再登入。');
   const now = c.get('now').getTime();
-  const [code, expires, mac, extra] = (cookie(c, COOKIE) ?? '').split('.');
+  const [code, expires, tag, mac, extra] = (cookie(c, COOKIE) ?? '').split('.');
   if (
     !code ||
     !expires ||
+    !tag ||
     !mac ||
     extra !== undefined ||
-    !/^\d{1,15}$/.test(expires)
+    !/^\d{1,15}$/.test(expires) ||
+    Number(expires) <= now ||
+    !same(mac, await sign(c.env, code, Number(expires), tag))
   ) {
     throw loginRequired();
   }
-  const db = databaseOf(c.env, code);
-  if (!db || Number(expires) <= now) throw loginRequired();
-  const verifier = await db
-    .prepare('SELECT verifier FROM account')
-    .first<string>('verifier');
-  if (
-    !verifier ||
-    !same(mac, await sign(c.env, code, Number(expires), verifier))
-  ) {
-    throw loginRequired();
-  }
+  const database = databaseOf(c.env, code);
+  if (!database) throw loginRequired();
 
   // 同一個瀏覽器換人登入後，舊分頁送來的內容仍是前一個人的，不能交給現在登入的人
   const claimed = [
@@ -132,11 +125,16 @@ export const requireLogin: MiddlewareHandler<Env> = async (c, next) => {
     );
   }
 
+  const db = new SessionDb(database, tag);
   c.set('db', db);
   await next();
+  const { trips, ms, colo } = db.stats;
+  c.header('Server-Timing', `db;dur=${ms};desc="${trips}x ${colo}"`);
   // 使用中就順延登入期限，每天最多一次
-  if (Number(expires) - now < SESSION_MS - DAY)
-    await setLogin(c, code, verifier);
+  // 剛才的讀寫若發現登入已失效，回應是 401，不能順延
+  if (c.res.status !== 401 && Number(expires) - now < SESSION_MS - DAY) {
+    await setLogin(c, code, tag);
+  }
 };
 
 const anyText: Rule<string> = (v) => (typeof v === 'string' ? v : '');
@@ -199,31 +197,30 @@ export const auth = new Hono<Env>()
     if (!code || !/^[0-9a-f]{64}$/.test(key)) throw wrongPassword();
     const db = databaseOf(c.env, code);
     if (!db) await decoyQuery(c.env);
-    // 先計入一次失敗再比對，以單一敘述完成：同時送出大量請求也不能多試
-    const row = await db
-      ?.prepare(
-        `UPDATE account SET
-           failed_attempts = failed_attempts + 1,
-           locked_until = CASE WHEN failed_attempts + 1 >= ?2
-             THEN ?1 + MIN(60000 << MIN(failed_attempts + 1 - ?2, 10), ?3) ELSE 0 END
-         WHERE locked_until <= ?1 RETURNING verifier`,
-      )
-      .bind(now, FREE_TRIES, MAX_LOCK_MS)
-      .first<{ verifier: string }>();
-    if (!db || !row) {
-      const until = await db
-        ?.prepare('SELECT locked_until FROM account')
-        .first<number>('locked_until');
-      const lockedUntil = until ?? phantomLock(code, now);
-      throw lockedUntil > now ? locked(lockedUntil, now) : wrongPassword();
+    // 比對、計次、鎖定在同一個敘述完成：同時送出大量請求也不能多試。
+    // 比對的是伺服器金鑰算出的值，外人無法從比對時間推測內容
+    const verifier = await hmac(c.env, `verifier|${key}`);
+    const [attempt, account] = db
+      ? await db.batch<{ ok?: number; tag?: string; lockedUntil?: number }>([
+          db
+            .prepare(
+              `UPDATE account SET
+                 failed_attempts = CASE WHEN verifier = ?4 THEN 0 ELSE failed_attempts + 1 END,
+                 locked_until = CASE WHEN verifier <> ?4 AND failed_attempts + 1 >= ?2
+                   THEN ?1 + MIN(60000 << MIN(failed_attempts + 1 - ?2, 10), ?3) ELSE 0 END
+               WHERE locked_until <= ?1 RETURNING verifier = ?4 AS ok, session_tag AS tag`,
+            )
+            .bind(now, FREE_TRIES, MAX_LOCK_MS, verifier),
+          db.prepare('SELECT locked_until AS lockedUntil FROM account'),
+        ])
+      : [];
+    const row = attempt?.results[0];
+    if (!row) {
+      const until = account?.results[0]?.lockedUntil ?? phantomLock(code, now);
+      throw until > now ? locked(until, now) : wrongPassword();
     }
-    if (!same(await hmac(c.env, `verifier|${key}`), row.verifier)) {
-      throw wrongPassword();
-    }
-    await db
-      .prepare('UPDATE account SET failed_attempts = 0, locked_until = 0')
-      .run();
-    await setLogin(c, code, row.verifier);
+    if (!row.ok || !row.tag) throw wrongPassword();
+    await setLogin(c, code, row.tag);
     return c.json({ code });
   })
   .post('/logout', (c) => {

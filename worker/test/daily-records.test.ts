@@ -79,6 +79,7 @@ const snapshot = async () => [
   await rows('planned_date'),
   await rows('work'),
   await app.query('SELECT * FROM batch_guard'),
+  await app.query('SELECT * FROM session_guard'),
 ];
 /** 直接從資料庫加總，不經過被測程式 */
 const maxDayTotal = async () =>
@@ -798,6 +799,23 @@ describe('交易與並行', () => {
       await app.query('DROP TRIGGER test_fail');
     }
   });
+});
+
+it('常用操作只和資料庫來回一次', async () => {
+  const trips = (r: Reply) =>
+    /desc="(\d+)x/.exec(r.headers.get('server-timing') ?? '')?.[1];
+  const created = await post();
+  const { id } = created.body;
+  const all = [
+    created,
+    await app.get(`${URL}?date=${TODAY}`),
+    await app.get(`/works/${workId}/daily-records`),
+    await patch(id, { version: 1, durationHours: 2, workId: null }),
+    await patch(id, { version: 1, content: '過期' }),
+    await del(id, 2),
+  ];
+  expect(all.map((r) => r.status)).toEqual([201, 200, 200, 200, 409, 204]);
+  expect(all.map(trips)).toEqual(['1', '1', '1', '1', '1', '1']);
 });
 
 describe('資料庫本身的保護：不經過 API 也不能違反規則', () => {

@@ -1,9 +1,10 @@
 import type { Context } from 'hono';
+import type { SessionDb } from './session-db.ts';
 
 /** 每個人的資料庫綁定名稱為 DB_<大寫代碼>，由 scripts/cloud.mjs 產生 */
 export type Env = {
   Bindings: Record<string, unknown> & { SERVER_SECRET: string };
-  Variables: { db: D1Database; now: Date };
+  Variables: { db: SessionDb; now: Date };
 };
 export type Ctx = Context<Env>;
 

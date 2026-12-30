@@ -1,7 +1,7 @@
 /** 在 workerd（Cloudflare 的執行環境）與真實 D1 模擬器上，以 HTTP 測試完整程式 */
 import { build } from 'esbuild';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { unstable_splitSqlQuery as splitSql } from 'wrangler';
 import { deriveKey } from '../../src/password-key.ts';
@@ -91,8 +91,9 @@ export async function startApp(codes = ['amy', 'ben']) {
       .update(`verifier|${key}`)
       .digest('hex');
     await query(
-      `INSERT OR REPLACE INTO account (id, salt, iterations, verifier) VALUES (1, ?, ?, ?)`,
-      [salt, ITERATIONS, verifier],
+      `INSERT OR REPLACE INTO account (id, salt, iterations, verifier, session_tag)
+       VALUES (1, ?, ?, ?, ?)`,
+      [salt, ITERATIONS, verifier, randomBytes(16).toString('hex')],
       code,
     );
   }
