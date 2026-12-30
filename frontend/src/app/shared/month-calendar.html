@@ -18,8 +18,8 @@
 }
 
 <div class="grid weekdays" aria-hidden="true">
-  @for (w of weekdays; track w; let i = $index) {
-    <span [class.off]="i > 4">{{ w }}</span>
+  @for (w of weekdays(); track w.label) {
+    <span [class.off]="w.off">{{ w.label }}</span>
   }
 </div>
 <div class="grid">

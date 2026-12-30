@@ -8,17 +8,8 @@
       <a routerLink="/work-types" routerLinkActive="active" ariaCurrentWhenActive="page"
         >工作類型</a
       >
-      <a routerLink="/status" routerLinkActive="active" ariaCurrentWhenActive="page">系統狀態</a>
     </nav>
-    <span class="today">
-      今天 <time [attr.datetime]="today()">{{ today() }}</time> {{ weekday() }}
-    </span>
-    @if (account.code) {
-      <form class="account" method="post" action="/logout">
-        <span>{{ account.code }}</span>
-        <button type="submit">登出</button>
-      </form>
-    }
+    <app-user-menu />
   </div>
 </header>
 

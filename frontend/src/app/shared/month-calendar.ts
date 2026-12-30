@@ -19,6 +19,7 @@ import {
   weekdayLabel,
   yearOf,
 } from '../core/taiwan-date';
+import { WeekStart } from '../core/week-start';
 
 /** on：有效或將排入；keep：保留不動；cancel：將取消 */
 export interface DateMark {
@@ -46,6 +47,7 @@ export interface CalendarCell {
 })
 export class MonthCalendar {
   protected readonly holidays = inject(HolidayYears);
+  private readonly weekStart = inject(WeekStart).day;
 
   /** YYYY-MM */
   readonly month = model.required<string>();
@@ -57,7 +59,12 @@ export class MonthCalendar {
   /** 自訂日期格內容；提供時不使用 marks 與 selectable */
   readonly cell = input<TemplateRef<{ $implicit: CalendarCell }>>();
 
-  protected readonly weekdays = [...'一二三四五六日'];
+  protected readonly weekdays = computed(() =>
+    Array.from({ length: 7 }, (_, i) => {
+      const day = (this.weekStart() + i) % 7;
+      return { label: '日一二三四五六'[day], off: day === 0 || day === 6 };
+    }),
+  );
   protected readonly year = computed(() => yearOf(this.month()));
   protected readonly title = computed(
     () => `${this.year()} 年 ${Number(this.month().slice(5))} 月`,
@@ -91,9 +98,9 @@ export class MonthCalendar {
       };
     });
   });
-  /** 第一天前面的空格數，週一為每週第一天 */
+  /** 第一天前面的空格數 */
   protected readonly lead = computed(
-    () => (new Date(`${this.month()}-01T00:00:00Z`).getUTCDay() + 6) % 7,
+    () => (new Date(`${this.month()}-01T00:00:00Z`).getUTCDay() + 7 - this.weekStart()) % 7,
   );
 
   constructor() {

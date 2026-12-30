@@ -5,6 +5,13 @@ import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 /** 所有 API 都走同一個前綴；開發時由 proxy.conf.json 轉到 NestJS（127.0.0.1:3000） */
 export const API_BASE = '/api/v1.1';
 
+/** 自己設定的顯示資料；null 代表沒有設定 */
+export interface ProfileResponse {
+  displayName: string | null;
+  /** 內建頭像的代號 */
+  avatar: string | null;
+}
+
 export interface HealthResponse {
   status: 'ok' | 'degraded';
   database: 'up' | 'down';
@@ -184,6 +191,14 @@ const MAX_PAGE_SIZE = 100;
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
+
+  profile(): Observable<ProfileResponse> {
+    return this.http.get<ProfileResponse>(`${API_BASE}/profile`);
+  }
+
+  updateProfile(change: Partial<ProfileResponse>): Observable<ProfileResponse> {
+    return this.http.patch<ProfileResponse>(`${API_BASE}/profile`, change);
+  }
 
   health(): Observable<HealthResponse> {
     return this.http.get<HealthResponse>(`${API_BASE}/health`);

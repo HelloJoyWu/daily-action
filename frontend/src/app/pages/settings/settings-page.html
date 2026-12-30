@@ -1,0 +1,81 @@
+<main class="page page-narrow">
+  <h1>設定</h1>
+
+  @if (profile.editable()) {
+    <section class="card section">
+      <form (submit)="rename($event, name)">
+        <label class="title" for="display-name">名稱</label>
+        <div class="row">
+          <input
+            #name
+            id="display-name"
+            class="field"
+            autocomplete="nickname"
+            [value]="profile.customName()"
+            [placeholder]="profile.code"
+            [attr.aria-invalid]="!!nameError()"
+            aria-describedby="name-hint"
+          />
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ saving() ? '儲存中…' : '儲存' }}
+          </button>
+        </div>
+      </form>
+      <p id="name-hint" class="hint">
+        最多 {{ maxName }} 個字，只顯示在你自己的畫面。留白就顯示使用者代碼。登入仍然用代碼
+        <strong>{{ profile.code }}</strong
+        >。
+      </p>
+      @if (nameError(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+      <p class="status" role="status">{{ nameMessage() }}</p>
+    </section>
+
+    <section class="card section">
+      <h2 id="avatar-title" class="title">頭像</h2>
+      <!-- 用按鈕而不是單選鈕：選了就送出，失敗時仍顯示原本的選擇 -->
+      <div class="avatars" role="group" aria-labelledby="avatar-title">
+        @for (a of avatars; track a.id) {
+          <button
+            type="button"
+            [attr.aria-label]="a.label"
+            [attr.aria-pressed]="profile.avatar() === a.id"
+            [title]="a.label"
+            (click)="pickAvatar(a.id)"
+          >
+            <app-avatar [avatar]="a.id" [initial]="profile.initial()" />
+          </button>
+        }
+      </div>
+      @if (avatarError(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+      <p class="status" role="status">{{ avatarMessage() }}</p>
+    </section>
+  } @else if (profile.error(); as message) {
+    <section class="card section">
+      <p class="error" role="alert">名稱與頭像讀取失敗：{{ message }}</p>
+      <button type="button" class="btn" (click)="profile.load()">重新載入</button>
+    </section>
+  }
+
+  <section class="card section">
+    <fieldset>
+      <legend>一週從哪一天開始</legend>
+      @for (o of options; track o.day) {
+        <label class="option">
+          <input
+            type="radio"
+            name="week-start"
+            [checked]="weekStart.day() === o.day"
+            (change)="choose(o.day, o.label)"
+          />
+          {{ o.label }}
+        </label>
+      }
+    </fieldset>
+    <p class="hint">選了就會儲存，只記在這個瀏覽器。換手機或電腦時要再選一次。</p>
+    <p class="status" role="status">{{ message() }}</p>
+  </section>
+</main>

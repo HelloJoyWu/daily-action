@@ -4,7 +4,8 @@ header {
 }
 
 .bar {
-  max-width: 1120px;
+  /* 與月曆頁同寬，左右邊緣對齊 */
+  max-width: 1360px;
   margin: 0 auto;
   padding: 0 24px;
   display: flex;
@@ -38,17 +39,10 @@ nav {
   }
 }
 
-.today {
+app-user-menu {
   margin-left: auto;
-  padding: 8px 0;
-  color: var(--muted);
-  font-size: 15px;
-
-  time {
-    color: var(--ink);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
+  /* 點擊範圍比圓形大，抵銷後圓形才對齊右邊緣 */
+  margin-right: -4px;
 }
 
 .account-problem {
@@ -70,22 +64,11 @@ nav {
   }
 }
 
-.account {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 15px;
-
-  button {
-    min-height: 44px;
-    padding: 0 8px;
-    border: 0;
-    background: none;
-    color: var(--green);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
+/* 放不下一列時，頭像留在標題旁，主選單自成一列 */
+@media (max-width: 700px) {
+  nav {
+    order: 1;
+    width: 100%;
   }
 }
 

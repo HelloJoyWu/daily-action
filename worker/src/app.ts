@@ -6,6 +6,7 @@ import { dailyRecords, listByWork } from './daily-records.ts';
 import type { Ctx, Env } from './env.ts';
 import { AppError, toAppError } from './errors.ts';
 import { holidayCalendar } from './holidays.ts';
+import { profile } from './profile.ts';
 import { schedule } from './schedule.ts';
 import { taiwanToday } from './taiwan-date.ts';
 import { workTypes } from './work-types.ts';
@@ -13,7 +14,7 @@ import { works } from './works.ts';
 
 export const API_PREFIX = '/api/v1.1';
 /** migrations/ 最後一個檔名；資料庫結構較舊時，系統狀態頁會顯示尚未更新 */
-export const LATEST_MIGRATION = '0002_session_tag.sql';
+export const LATEST_MIGRATION = '0003_profile.sql';
 
 async function health(c: Ctx) {
   let database = 'down';
@@ -67,6 +68,7 @@ export function createApp(now: (c: Ctx) => Date = () => new Date()) {
   // 以下全部需要登入；新增路由時放在這一行之後
   api.use(requireLogin);
   api.get('/health', health);
+  api.route('/profile', profile);
   api.route('/work-types', workTypes);
   api.route('/daily-records', dailyRecords);
   api.route('/works', works);

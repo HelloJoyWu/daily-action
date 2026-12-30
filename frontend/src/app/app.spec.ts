@@ -7,6 +7,7 @@ import { App } from './app';
 import { routes } from './app.routes';
 import { Account, accountInterceptor } from './core/account';
 import { ApiService } from './core/api.service';
+import { Profile } from './core/profile';
 
 describe('App 外框與路由', () => {
   beforeEach(() => {
@@ -15,7 +16,7 @@ describe('App 外框與路由', () => {
     });
   });
 
-  it('顯示主選單與今天日期', async () => {
+  it('顯示主選單；頭像打開後有設定與系統狀態', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
@@ -24,9 +25,25 @@ describe('App 外框與路由', () => {
       '工作',
       '每日紀錄',
       '工作類型',
+    ]);
+    const toggle = el.querySelector<HTMLButtonElement>('app-user-menu button')!;
+    expect(toggle.getAttribute('aria-label')).toBe('選單');
+    expect(el.querySelector('.menu')).toBeNull();
+    toggle.click();
+    await fixture.whenStable();
+    expect([...el.querySelectorAll('.menu a')].map((a) => a.textContent!.trim())).toEqual([
+      '設定',
       '系統狀態',
     ]);
-    expect(el.querySelector('time')?.textContent).toMatch(/^\d{4}-\d\d-\d\d$/);
+    // 點其他地方、按 Esc 都會關閉
+    document.body.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.menu')).toBeNull();
+    toggle.click();
+    await fixture.whenStable();
+    toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(el.querySelector('.menu')).toBeNull();
   });
 
   it('沒有登入關卡時不顯示登出', async () => {
@@ -35,18 +52,65 @@ describe('App 外框與路由', () => {
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
   });
 
-  it('有登入時顯示代碼，並用表單送出登出', async () => {
-    document.cookie = 'worklog_user=amy; Path=/';
-    try {
+  describe('有登入', () => {
+    beforeEach(() => {
+      localStorage.clear();
+      document.cookie = 'worklog_user=amy; Path=/';
+    });
+    afterEach(() => {
+      localStorage.clear();
+      document.cookie = 'worklog_user=; Path=/; Max-Age=0';
+    });
+    const open = async () => {
       const fixture = TestBed.createComponent(App);
       await fixture.whenStable();
-      const form = (fixture.nativeElement as HTMLElement).querySelector('form')!;
-      expect(form.textContent).toContain('amy');
-      expect(form.getAttribute('action')).toBe('/logout');
-      expect(form.method).toBe('post');
-    } finally {
-      document.cookie = 'worklog_user=; Path=/; Max-Age=0';
-    }
+      const el = fixture.nativeElement as HTMLElement;
+      const text = async (selector: string) => {
+        await fixture.whenStable();
+        return el.querySelector(selector)?.textContent?.trim();
+      };
+      el.querySelector<HTMLButtonElement>('.avatar')!.click();
+      return { el, text, http: TestBed.inject(HttpTestingController) };
+    };
+
+    it('頭像是名稱的第一個字，選單有名稱與代碼，並用表單登出', async () => {
+      const { el, text, http } = await open();
+      expect(await text('.avatar')).toBe('A');
+      expect(await text('.who strong')).toBe('amy');
+      expect(await text('.code')).toBeUndefined();
+      http.expectOne('/api/v1.1/profile').flush({ displayName: '👩‍💻小喬', avatar: null });
+      expect(await text('.avatar')).toBe('👩‍💻');
+      expect(await text('.who strong')).toBe('👩‍💻小喬');
+      expect(await text('.code')).toBe('amy');
+      const form = el.querySelector<HTMLFormElement>('.menu form')!;
+      expect([form.getAttribute('action'), form.method]).toEqual(['/logout', 'post']);
+    });
+
+    it('下次開啟先顯示上次的名稱；別的使用者不會看到', async () => {
+      localStorage.setItem('worklog.profile.amy', '{"displayName":"小喬"}');
+      localStorage.setItem('worklog.profile.ben', '{"displayName":"阿班"}');
+      expect(await (await open()).text('.who strong')).toBe('小喬');
+    });
+
+    it('有選頭像時顯示圖片；沒有這張圖就用文字；記錄損壞也能開啟', async () => {
+      localStorage.setItem('worklog.profile.amy', '{');
+      const { el, text, http } = await open();
+      expect(await text('.avatar')).toBe('A');
+      http.expectOne('/api/v1.1/profile').flush({ displayName: null, avatar: 'bun' });
+      expect(await text('.avatar')).toBe('');
+      expect(el.querySelector('.avatar img')!.getAttribute('src')).toBe('/avatars/bun.webp');
+      TestBed.inject(Profile).load();
+      http.expectOne('/api/v1.1/profile').flush({ displayName: null, avatar: 'gone' });
+      expect(await text('.avatar')).toBe('A');
+    });
+
+    it('讀不到名稱時顯示代碼，其他功能不受影響', async () => {
+      const { text, http } = await open();
+      http
+        .expectOne('/api/v1.1/profile')
+        .flush({ code: 'NOT_FOUND', message: 'x' }, { status: 404, statusText: 'x' });
+      expect(await text('.who strong')).toBe('amy');
+    });
   });
 
   it('未知網址導到月曆', async () => {

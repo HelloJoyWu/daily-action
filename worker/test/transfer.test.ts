@@ -271,7 +271,10 @@ describe('搬移舊資料', () => {
     const empty = Object.fromEntries(
       Object.keys(legacy()).map((k) => [k, []]),
     ) as unknown as Legacy;
+    // 先設定好名稱再搬移，名稱不受影響
+    await app.patch('/profile', { displayName: '小喬' });
     await run(importLegacySql(empty, [], triggers).sql);
+    expect((await app.get('/profile')).body.displayName).toBe('小喬');
     const long = { ...record(null, '1.0'), content: '字'.repeat(40_000) };
     expect(() =>
       importLegacySql(legacy({ daily_record: [long] }), [], triggers),
@@ -289,7 +292,7 @@ describe('還原備份', () => {
   const info = async () => ({
     code: 'amy',
     createdAt: ISO,
-    migration: '0002_session_tag.sql',
+    migration: '0003_profile.sql',
     counts: await counts(),
   });
 
@@ -304,6 +307,21 @@ describe('還原備份', () => {
     expect(await all()).toEqual(saved);
     expect(await app.query('SELECT * FROM account')).toEqual(account);
     await expectRulesIntact();
+  });
+
+  it('個人設定一併還原；沒有這張表的舊備份也能用', async () => {
+    await app.patch('/profile', { displayName: '小喬' });
+    const text = await dump();
+    await app.patch('/profile', { displayName: '改過' });
+    await run(restoreSql(text, readTrailer(text), triggers));
+    expect((await app.get('/profile')).body.displayName).toBe('小喬');
+
+    const { profile: _, ...older } = (await info()).counts;
+    const old = '-- 沒有任何資料';
+    await run(
+      restoreSql(old, { ...(await info()), counts: older as Counts }, triggers),
+    );
+    expect(await counts()).toMatchObject({ profile: 0 });
   });
 
   it('筆數不符或內容有誤時全部退回', async () => {

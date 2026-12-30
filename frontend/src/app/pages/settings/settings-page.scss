@@ -1,0 +1,95 @@
+.section {
+  padding: 20px;
+}
+
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend,
+.title {
+  padding: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.option input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.status {
+  margin: 8px 0 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.title {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+
+  .field {
+    flex: 1;
+    min-width: 0;
+    max-width: 320px;
+  }
+
+  .btn {
+    flex: none;
+  }
+}
+
+.error {
+  margin: 8px 0;
+}
+
+.avatars {
+  --size: 64px;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  button {
+    padding: 4px;
+    border: 3px solid transparent;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--line);
+    }
+
+    &[aria-pressed='true'] {
+      border-color: var(--green);
+    }
+  }
+}

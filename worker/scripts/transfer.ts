@@ -13,6 +13,7 @@ export const TABLES = [
   'work_type',
   'holiday_calendar_day',
   'holiday_calendar_version',
+  'profile',
 ] as const;
 export type Table = (typeof TABLES)[number];
 export type Counts = Record<Table, number>;
@@ -44,7 +45,10 @@ const must = (condition: string) =>
   `INSERT INTO batch_guard SELECT ${condition};`;
 
 const countsAre = (counts: Counts) =>
-  TABLES.map((t) => `(SELECT COUNT(*) FROM ${t}) = ${counts[t]}`).join(' AND ');
+  // 較舊的備份沒有後來新增的資料表
+  TABLES.map((t) => `(SELECT COUNT(*) FROM ${t}) = ${counts[t] ?? 0}`).join(
+    ' AND ',
+  );
 
 /**
  * 觸發器會擋下「已刪除工作的紀錄」這種歷史資料，因此先移除、寫入後放回，
@@ -156,6 +160,8 @@ export function importLegacySql(
     holiday_calendar_day: old.holiday_calendar_day.filter((d) =>
       added.has(d.version_id!),
     ),
+    // 舊系統沒有個人設定
+    profile: [],
     work_type: old.work_type.map((t) => ({
       ...t,
       name_key: String(t.name).toLowerCase(),

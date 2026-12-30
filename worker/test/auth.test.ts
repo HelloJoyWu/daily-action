@@ -43,6 +43,8 @@ const PROTECTED: [method: string, path: string][] = [
   ['GET', '/holiday-calendar/coverage'],
   ['GET', '/holiday-calendar/holidays?year=2026'],
   ['GET', '/holiday-calendar/versions'],
+  ['GET', '/profile'],
+  ['PATCH', '/profile'],
   ['GET', '/calendar?month=2026-12'],
   ['GET', '/calendar/export?month=2026-12'],
   ['GET', '/not-exist'],
@@ -227,6 +229,7 @@ describe('登入與隔離', () => {
     const tables = () =>
       Promise.all(
         [
+          'profile',
           'work_type',
           'work',
           'work_output_mode',
@@ -278,6 +281,8 @@ describe('登入與隔離', () => {
       ['GET', '/holiday-calendar/coverage'],
       ['GET', '/holiday-calendar/holidays?year=2026'],
       ['GET', '/holiday-calendar/versions'],
+      ['GET', '/profile'],
+      ['PATCH', '/profile', { displayName: 'x' }],
       ['GET', '/calendar?month=2026-12'],
       ['GET', '/calendar/export?month=2026-12'],
     ];

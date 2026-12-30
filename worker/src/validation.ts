@@ -139,6 +139,14 @@ export const text =
     return s;
   };
 
+/** 頭像代號；圖檔與清單由畫面提供 */
+export const avatarId: Rule<string> = (value, field) => {
+  if (typeof value !== 'string' || !/^[a-z0-9-]{1,30}$/.test(value)) {
+    throw new Invalid(`${field} 不是有效的頭像代號`);
+  }
+  return value;
+};
+
 export const color: Rule<string> = (value, field) => {
   const s = typeof value === 'string' ? value.toUpperCase() : '';
   if (!/^#[0-9A-F]{6}$/.test(s)) throw new Invalid(`${field} 必須是 #RRGGBB`);
