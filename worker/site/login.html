@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>登入｜日有作為</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #f4f6f3;
+        color: #17231d;
+        font:
+          16px/1.5 'Noto Sans TC',
+          'PingFang TC',
+          'Microsoft JhengHei',
+          system-ui,
+          sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 380px;
+        padding: 32px 24px;
+        background: #fff;
+        border: 1px solid #d5dcd6;
+        border-radius: 8px;
+      }
+      h1 {
+        margin: 0 0 24px;
+        font-size: 28px;
+      }
+      form {
+        display: grid;
+        gap: 16px;
+      }
+      label {
+        display: grid;
+        gap: 6px;
+        font-weight: 500;
+      }
+      input {
+        width: 100%;
+        min-height: 44px;
+        padding: 0 12px;
+        border: 1px solid #8a968f;
+        border-radius: 6px;
+        font: inherit;
+      }
+      button {
+        min-height: 44px;
+        margin-top: 8px;
+        border: 0;
+        border-radius: 6px;
+        background: #12604a;
+        color: #fff;
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #0b4032;
+      }
+      button:disabled {
+        background: #56635b;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid #7db8a3;
+        outline-offset: 2px;
+      }
+      .error {
+        margin: 0;
+        color: #b3321f;
+      }
+      .error:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>日有作為</h1>
+      <noscript><p>登入需要 JavaScript，請在瀏覽器設定中開啟。</p></noscript>
+      <!-- 密碼欄沒有 name、按鈕在程式載入後才能按：任何情況都不會由瀏覽器直接送出密碼 -->
+      <form method="post">
+        <p class="error" role="alert"></p>
+        <label
+          >使用者代碼<input
+            id="code"
+            required
+            maxlength="40"
+            autocomplete="username"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            autofocus
+        /></label>
+        <label
+          >密碼<input
+            id="password"
+            type="password"
+            required
+            autocomplete="current-password"
+        /></label>
+        <button disabled>登入</button>
+      </form>
+    </main>
+    <script src="/login.js"></script>
+  </body>
+</html>

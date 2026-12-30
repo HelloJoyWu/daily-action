@@ -29,6 +29,8 @@ interface Options {
   body?: unknown;
   raw?: string;
   headers?: Record<string, string>;
+  /** 不加 API 前綴 */
+  root?: boolean;
   /** 以誰的身分送出；null 代表未登入 */
   as?: string | null;
 }
@@ -138,27 +140,33 @@ export async function startApp(codes = ['amy', 'ben']) {
   async function send<T = any>(
     method: string,
     path: string,
-    { body, raw, headers = {}, as = codes[0]! }: Options = {},
+    { body, raw, headers = {}, as = codes[0]!, root }: Options = {},
   ): Promise<Reply<T>> {
     if (as && !sessions.has(as))
       sessions.set(as, await enter(as, `${as}-password`));
-    const res = await mf.dispatchFetch(`http://localhost${API}${path}`, {
-      method,
-      redirect: 'manual',
-      headers: {
-        ...(state.now && { 'x-test-now': state.now }),
-        ...(state.writeDelay && {
-          'x-test-write-delay': String(state.writeDelay),
-        }),
-        ...(as && { cookie: sessions.get(as)!, 'x-worklog-user': as }),
-        ...((body !== undefined || raw !== undefined) && {
-          'content-type': 'application/json',
-        }),
-        ...headers,
+    const res = await mf.dispatchFetch(
+      `http://localhost${root ? '' : API}${path}`,
+      {
+        method,
+        redirect: 'manual',
+        headers: {
+          ...(state.now && { 'x-test-now': state.now }),
+          ...(state.writeDelay && {
+            'x-test-write-delay': String(state.writeDelay),
+          }),
+          ...(as && { cookie: sessions.get(as)!, 'x-worklog-user': as }),
+          ...((body !== undefined || raw !== undefined) && {
+            'content-type': 'application/json',
+          }),
+          ...headers,
+        },
+        body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
       },
-      body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
-    });
-    const text = await res.text();
+    );
+    // res.text() 會去掉檔頭的 BOM，這裡要保留才能檢查
+    const text = new TextDecoder('utf-8', { ignoreBOM: true }).decode(
+      await res.arrayBuffer(),
+    );
     const isJson = res.headers.get('content-type')?.includes('json');
     return {
       status: res.status,

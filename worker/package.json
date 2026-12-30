@@ -8,7 +8,7 @@
   },
   "scripts": {
     "cloud": "node scripts/cloud.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p site",
     "format:check": "prettier --check .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run format:check && npm test"

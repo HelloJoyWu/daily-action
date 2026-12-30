@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { isCode } from './password-key.ts';
 import type { SessionDb } from './session-db.ts';
 
 /** 每個人的資料庫綁定名稱為 DB_<大寫代碼>，由 scripts/cloud.mjs 產生 */
@@ -8,14 +9,12 @@ export type Env = {
 };
 export type Ctx = Context<Env>;
 
-const CODE = /^[a-z][a-z0-9]{0,19}$/;
-
 export function databaseOf(
   env: Env['Bindings'],
   code: string,
 ): D1Database | null {
   const name = `DB_${code.toUpperCase()}`;
-  if (!CODE.test(code) || !Object.hasOwn(env, name)) return null;
+  if (!isCode(code) || !Object.hasOwn(env, name)) return null;
   return env[name] as D1Database;
 }
 

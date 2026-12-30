@@ -1,6 +1,7 @@
 // quick 版不預先編譯路由，冷啟動的運算時間較少；朋友偶爾才用，冷啟動是常見情況
 import { Hono } from 'hono/quick';
-import { auth, requireLogin, sameSiteOnly } from './auth.ts';
+import { auth, clearLogin, requireLogin, sameSiteOnly } from './auth.ts';
+import { calendar } from './calendar.ts';
 import { dailyRecords, listByWork } from './daily-records.ts';
 import type { Ctx, Env } from './env.ts';
 import { AppError, toAppError } from './errors.ts';
@@ -43,7 +44,7 @@ let cold = true;
 
 /** now 只取一次，同一個請求內的判斷不會跨日 */
 export function createApp(now: (c: Ctx) => Date = () => new Date()) {
-  const app = new Hono<Env>().basePath(API_PREFIX);
+  const app = new Hono<Env>();
   app.use(async (c, next) => {
     c.set('now', now(c));
     if (cold) console.log('cold start');
@@ -54,22 +55,33 @@ export function createApp(now: (c: Ctx) => Date = () => new Date()) {
     c.header('X-Robots-Tag', 'noindex, nofollow');
   });
   app.use(sameSiteOnly);
-  app.route('/auth', auth);
+  // 畫面的登出按鈕以一般表單送出。登入頁是靜態檔案，不經過這裡
+  app.post('/logout', (c) => {
+    clearLogin(c);
+    return c.redirect('/login', 303);
+  });
+  app.get('/logout', (c) => c.redirect('/', 303));
+
+  const api = new Hono<Env>();
+  api.route('/auth', auth);
   // 以下全部需要登入；新增路由時放在這一行之後
-  app.use(requireLogin);
-  app.get('/health', health);
-  app.route('/work-types', workTypes);
-  app.route('/daily-records', dailyRecords);
-  app.route('/works', works);
-  app.route('/works/:id/schedule', schedule);
-  app.get('/works/:id/daily-records', listByWork);
-  app.route('/holiday-calendar', holidayCalendar);
+  api.use(requireLogin);
+  api.get('/health', health);
+  api.route('/work-types', workTypes);
+  api.route('/daily-records', dailyRecords);
+  api.route('/works', works);
+  api.route('/works/:id/schedule', schedule);
+  api.get('/works/:id/daily-records', listByWork);
+  api.route('/holiday-calendar', holidayCalendar);
+  api.route('/calendar', calendar);
+  app.route(API_PREFIX, api);
 
   app.notFound((c) =>
     c.json(new AppError(404, 'NOT_FOUND', '找不到請求的資源').body(), 404),
   );
   app.onError((e, c) => {
     const error = toAppError(e);
+    if (error.code === 'LOGIN_REQUIRED') clearLogin(c);
     if (error.status >= 500) console.error(error.code, e);
     return c.json(error.body(), error.status);
   });

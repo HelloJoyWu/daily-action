@@ -83,7 +83,7 @@ describe('WorkTypesPage', () => {
   it('載入失敗可重試', async () => {
     http.expectOne((r) => r.url === URL).error(new ProgressEvent('error'));
     await settle();
-    expect(alerts()[0]).toContain('無法連線到後端 API');
+    expect(alerts()[0]).toContain('無法連線');
     await click('重新載入');
     await flushList([type('1', 'ECN')]);
     expect(alerts()).toEqual([]);

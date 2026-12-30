@@ -4,7 +4,7 @@ import { databaseOf, decoyQuery, type Ctx, type Env } from './env.ts';
 import { AppError } from './errors.ts';
 import { ITERATIONS, toHex } from './password-key.ts';
 import { loginRequired, SessionDb } from './session-db.ts';
-import { bodyOf, queryOf, type Rule } from './validation.ts';
+import { bodyOf, queryOf, USER_PARAM, type Rule } from './validation.ts';
 
 /**
  * 登入規則同 CR-2026-12-24-01。登入憑證是簽章過的 cookie：代碼.期限.標記.簽章。
@@ -18,7 +18,6 @@ const COOKIE = '__Host-worklog';
 const NAME_COOKIE = 'worklog_user';
 /** 請求要說明是替誰送的：一般請求用標頭，下載連結用參數 */
 const USER_HEADER = 'x-worklog-user';
-const USER_PARAM = 'worklogUser';
 const FREE_TRIES = 5;
 const MAX_LOCK_MS = 15 * 60_000;
 
@@ -81,6 +80,17 @@ async function setLogin(c: Ctx, code: string, tag: string): Promise<void> {
     { append: true },
   );
   c.header('Set-Cookie', `${NAME_COOKIE}=${code}; ${age}`, { append: true });
+}
+
+/** 登出，或登入已失效。清掉之後，重新整理就會回到登入頁 */
+export function clearLogin(c: Ctx): void {
+  for (const name of [COOKIE, NAME_COOKIE]) {
+    c.header(
+      'Set-Cookie',
+      `${name}=; Path=/; Max-Age=0; Secure; SameSite=Lax`,
+      { append: true },
+    );
+  }
 }
 
 /** 別的網站不能借用已登入的瀏覽器送出資料 */
@@ -222,16 +232,4 @@ export const auth = new Hono<Env>()
     if (!row.ok || !row.tag) throw wrongPassword();
     await setLogin(c, code, row.tag);
     return c.json({ code });
-  })
-  .post('/logout', (c) => {
-    for (const name of [COOKIE, NAME_COOKIE]) {
-      c.header(
-        'Set-Cookie',
-        `${name}=; Path=/; Max-Age=0; Secure; SameSite=Lax`,
-        {
-          append: true,
-        },
-      );
-    }
-    return c.body(null, 204);
   });

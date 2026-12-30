@@ -13,7 +13,13 @@ import {
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { importSql } from '../src/holiday-csv.ts';
-import { deriveKey, ITERATIONS, passwordProblem } from '../src/password-key.ts';
+import {
+  deriveKey,
+  isCode,
+  ITERATIONS,
+  passwordProblem,
+} from '../src/password-key.ts';
+import { buildSite } from './build-site.mjs';
 import { buildSyntheticCalendarCsv } from './synthetic-calendar.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -142,9 +148,12 @@ function findDatabase(name) {
   return list.find((d) => d.name === databaseName(name))?.uuid;
 }
 
-function deploy() {
+async function deploy() {
   secret();
   writeConfig();
+  // 先確認畫面能建置，失敗時什麼都還沒改
+  console.log('建置畫面…');
+  await buildSite(`${DIR}site`).catch((e) => stop(e.message));
   // 先更新所有資料庫；任何一個失敗就停在這裡，不更新程式
   for (const name of Object.keys(people())) {
     console.log(`更新 ${name} 的資料庫結構`);
@@ -240,12 +249,12 @@ async function savePassword(name, password, { quiet = false } = {}) {
 
 const commands = {
   async add() {
-    if (!/^[a-z][a-z0-9]{0,19}$/.test(code ?? ''))
+    if (!isCode(code ?? ''))
       stop('代碼只能用小寫英文與數字，以英文開頭，最多 20 個字');
     // 上次建立到一半的可以重跑；已完成的不能，避免意外換掉密碼
     if (people()[code]?.ready) stop(`${code} 已經存在`);
     await ensureDatabase(code);
-    deploy();
+    await deploy();
     // 最後才設定密碼：在這之前都不能登入
     await savePassword(code, randomPassword());
     writeJson('people.json', {
@@ -273,9 +282,9 @@ const commands = {
       `${code} 已停用，立刻無法使用。資料都還在；要恢復時執行 npm run cloud -- password ${code}`,
     );
   },
-  deploy() {
+  async deploy() {
     if (!Object.keys(people()).length) stop('還沒有任何使用者，請先執行 add');
-    deploy();
+    await deploy();
   },
   list() {
     const list = Object.entries(people());
@@ -287,6 +296,7 @@ const commands = {
   },
   dev() {
     if (!local) stop('dev 只能搭配 --local');
+    if (!existsSync(`${DIR}site`)) stop('請先執行 add 或 deploy');
     writeConfig();
     wrangler([
       'dev',
@@ -313,7 +323,7 @@ const commands = {
     }
     const base = local ? (code ?? stop('請加上網址')) : undefined;
     await ensureDatabase(name);
-    deploy();
+    await deploy();
     const url =
       base ?? readJson('url.json')?.url ?? stop('部署完成，但沒有取得網址');
     const password = randomPassword();
@@ -329,6 +339,7 @@ const commands = {
         });
         sql(name, statements.join('\n'));
       }
+      sql(name, SAMPLE_MONTH);
       await savePassword(name, password, { quiet: true });
       await untilReady(url, name);
       await measure(name, password, url, { works: true });
@@ -342,6 +353,20 @@ const commands = {
 /** 量測帳號專用：刪除工作只是標記，因此直接清空 */
 const CLEAR_WORKS =
   'DELETE FROM planned_date; DELETE FROM work_output_mode; DELETE FROM daily_record; DELETE FROM work; DELETE FROM work_type;';
+
+/** CPU-02：1902 年 3 月，20 個工作、400 筆排程、370 筆紀錄 */
+const SAMPLE_MONTH = `
+INSERT INTO work_type VALUES ('sample', '月曆量測', '月曆量測', '#1E88E5', 't', 't');
+WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 19)
+INSERT INTO work (id, work_type_id, title, estimated_duration_days, created_at, updated_at)
+SELECT 'w' || i, 'sample', '月曆量測用的工作 ' || i, 20, printf('1902-01-01T00:00:%02d.000Z', i), 't' FROM n;
+WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 399)
+INSERT INTO planned_date (id, work_id, date, source, created_at, updated_at)
+SELECT 'p' || i, 'w' || (i / 20), printf('1902-03-%02d', 1 + (i % 20) + (i / 20) % 12), 'MANUAL', 't', 't' FROM n;
+WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 369)
+INSERT INTO daily_record (id, work_id, date, tenths, content, created_at, updated_at)
+SELECT 'r' || i, CASE WHEN i % 10 THEN 'w' || (i % 20) END, printf('1902-03-%02d', 1 + i % 31), 1,
+  replace(hex(zeroblob(50)), '00', '內容'), 't', 't' FROM n;`;
 
 const loggedIn = () =>
   spawnSync('npx', ['wrangler', 'whoami', '--json'], {
@@ -364,7 +389,7 @@ async function untilReady(url, name) {
 }
 
 /** 閒置測試：真正的 Cloudflare 才有意義 */
-const [IDLE_ROUNDS, IDLE_MS] = local ? [2, 0] : [6, 2 * 60_000];
+const [IDLE_ROUNDS, IDLE_MS] = local ? [3, 0] : [6, 2 * 60_000];
 
 /** 編號不同的同一種操作合併計算。Cloudflare 的紀錄會把編號換成 REDACTED */
 const operation = (method, path) =>
@@ -464,7 +489,9 @@ async function measure(code, password, url, { works = false } = {}) {
         .getSetCookie()
         .map((c) => c.split(';')[0])
         .join('; ');
-    return text && JSON.parse(text);
+    return res.headers.get('content-type')?.includes('json')
+      ? JSON.parse(text)
+      : text;
   }
 
   // 只到最近的 Cloudflare 機房、不執行程式的時間，是所有操作的下限
@@ -478,6 +505,16 @@ async function measure(code, password, url, { works = false } = {}) {
     colo = /^colo=(\w+)/m.exec(text)?.[1] ?? colo;
     wall.set('到 Cloudflare 機房', [
       ...(wall.get('到 Cloudflare 機房') ?? []),
+      performance.now() - start,
+    ]);
+  }
+
+  // 登入頁是靜態檔案，不執行程式
+  for (let i = 0; i < 20; i++) {
+    const start = performance.now();
+    await fetch(new URL('/login', base)).then((x) => x.text());
+    wall.set('登入頁', [
+      ...(wall.get('登入頁') ?? []),
       performance.now() - start,
     ]);
   }
@@ -521,21 +558,21 @@ async function measure(code, password, url, { works = false } = {}) {
     for (let i = 0; i < COUNT; i++)
       await call('GET', '/work-types', undefined, 200);
     const preview = works && (await measureWorks(call));
+    const month = works ? '1902-03' : '1900-01';
+    const openCalendar = (note = '') =>
+      call('GET', `/calendar?month=${month}`, undefined, 200, note);
+    for (let i = 0; i < COUNT; i++) await openCalendar();
+    for (let i = 0; i < 30; i++)
+      await call('GET', `/calendar/export?month=${month}`, undefined, 200);
     // 朋友不會一直使用，閒置後第一次打開才是常見情況
     for (let i = 0; i < IDLE_ROUNDS; i++) {
       console.log(
         `閒置測試 ${i + 1}/${IDLE_ROUNDS}，等待 ${IDLE_MS / 60_000} 分鐘…`,
       );
       await wait(IDLE_MS);
-      if (preview && i % 2) await preview('【閒置後第一次】');
-      else
-        await call(
-          'GET',
-          `/daily-records?date=${day(i)}`,
-          undefined,
-          200,
-          '【閒置後第一次】',
-        );
+      // 打開網址時第一個看到的是月曆
+      if (preview && i % 3 === 2) await preview('【閒置後第一次】');
+      else await openCalendar('【閒置後第一次】');
     }
   } finally {
     while (created.length) {

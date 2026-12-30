@@ -17,6 +17,6 @@ export function toApiError(error: unknown): ApiError {
   }
   return {
     code: 'CONNECTION_FAILED',
-    message: '無法連線到後端 API，請確認後端已啟動（npm run start:dev）。',
+    message: '無法連線，請確認網路後再試。若剛才正在儲存，請先重新載入，確認是否已經存入。',
   };
 }

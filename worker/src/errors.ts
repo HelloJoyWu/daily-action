@@ -48,6 +48,21 @@ export const messageOf = (e: unknown): string =>
 /** 未知錯誤只寫入日誌，不回傳內部細節 */
 export function toAppError(e: unknown): AppError {
   if (e instanceof AppError) return e;
+  // 訊息出自 https://developers.cloudflare.com/d1/observability/debug-d1/
+  if (/free tier/i.test(messageOf(e))) {
+    return new AppError(
+      503,
+      'DAILY_LIMIT_REACHED',
+      '今天的免費用量已經用完，這次操作沒有完成。請在台灣時間早上 8 點之後再試。',
+    );
+  }
+  if (/Exceeded maximum DB size/i.test(messageOf(e))) {
+    return new AppError(
+      507,
+      'STORAGE_FULL',
+      '儲存空間已滿，這次操作沒有完成。請通知管理者。',
+    );
+  }
   // 只有排隊階段就被拒絕、確定沒有執行的情況，才能告訴使用者「未儲存」
   if (/D1 DB is overloaded/i.test(messageOf(e))) {
     return new AppError(

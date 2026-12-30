@@ -13,8 +13,8 @@
         <dd>{{ h.apiVersion }} · {{ h.status === 'ok' ? '正常' : '異常' }}</dd>
         <dt>資料庫</dt>
         <dd>{{ h.database === 'up' ? '已連線' : '未連線' }}</dd>
-        <dt>待執行 migration</dt>
-        <dd>{{ h.pendingMigrations ? '有，請執行 npm run migration:run' : '無' }}</dd>
+        <dt>資料庫結構</dt>
+        <dd>{{ h.pendingMigrations ? '尚未更新，請通知管理者' : '已是最新' }}</dd>
         <dt>台灣今日</dt>
         <dd>{{ h.taiwanToday }}</dd>
       </dl>

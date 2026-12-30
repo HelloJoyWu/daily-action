@@ -1,8 +1,8 @@
-# 日有作為：Cloudflare 版後端（M4，開發中）
+# 日有作為：Cloudflare 版（M4，開發中）
 
 Cloudflare Workers＋D1。規則與範圍見 [M4 契約](../docs/spec/M4-Cloudflare版契約草案.md)。
 
-**目前完成前兩批**：登入、工作類型、每日紀錄、系統狀態、工作、排程、假日查詢。還沒有月曆、匯出與畫面，**不能給朋友使用**；要用請看 [部署說明](../deploy/README.md)。
+**目前完成前三批**：全部畫面與 API、登入頁。還沒有匯入官方假日、備份、還原與搬移舊資料的指令，**不能給朋友使用**；要用請看 [部署說明](../deploy/README.md)。
 
 需要 Node.js 24.2 以上。以下都在 `worker` 資料夾執行。
 
@@ -11,10 +11,11 @@ Cloudflare Workers＋D1。規則與範圍見 [M4 契約](../docs/spec/M4-Cloudfl
 不需要 Cloudflare 帳號。
 
 ```bash
+(cd ../frontend && npm ci)          # 部署時會一併建置畫面
 npm ci
 npm run check                       # 型別、格式、全部測試
 npm run cloud -- --local add joy    # 建立一個人，會顯示密碼
-npm run cloud -- --local dev        # 啟動在 http://127.0.0.1:8787
+npm run cloud -- --local dev        # 啟動在 http://localhost:8787
 ```
 
 ## 部署到 Cloudflare 量測
@@ -28,7 +29,7 @@ npm ci && npm run cloud -- trial
 
 過程中會開啟瀏覽器請你登入並按 Allow。第一次使用還會詢問要不要註冊 workers.dev 子網域，請回答 `y` 並取一個名稱。它會公開，不要用真名。
 
-`trial` 會部署並重複常用操作，包含 366 天的排程，再做 6 次「閒置 2 分鐘後第一次打開」，全程估計 20 多分鐘。寫入量不小，同一天不要跑超過兩次。運算時間、回應時間與機房位置存到 `.cloud/remote/measure.txt`。量測帳號結束後自動停用；使用 1900 年的日期與自製的假日資料，不是官方日曆；工作與紀錄結束後刪除。通過條件：異常為「沒有」，運算時間中位數低於 5 毫秒。偶爾超過 10 毫秒是 Cloudflare 容許的。
+`trial` 會部署並重複常用操作，包含 366 天的排程，以及一個月 400 筆排程、370 筆紀錄的月曆，再做 6 次「閒置 2 分鐘後第一次打開」，全程估計 20 多分鐘。寫入量不小，同一天不要跑超過兩次。運算時間、回應時間與機房位置存到 `.cloud/remote/measure.txt`。量測帳號結束後自動停用；使用 1900 年的日期與自製的假日資料，不是官方日曆；工作與紀錄結束後刪除。通過條件：異常為「沒有」，運算時間中位數低於 5 毫秒。偶爾超過 10 毫秒是 Cloudflare 容許的。
 
 其他指令執行 `npm run cloud` 查看。
 
@@ -47,5 +48,7 @@ npm ci && npm run cloud -- trial
 - **先讀取再計算的寫入**，第一步要在 `batch_guard` 重新確認讀到的條件，不符就整批退回；最後清空 `batch_guard`。
 - **盡量一次來回**。每多一次，使用者就多等一趟到資料庫的時間。
 - **新增 API** 要放在 `src/app.ts` 的 `requireLogin` 之後，並加進 `test/auth.test.ts` 的 `PROTECTED` 與「失效後」兩份清單。
+- **畫面**沿用 `../frontend`，兩個版本共用。`scripts/build-site.mjs` 加上登入頁（`site/`）與「沒登入就到登入頁」的一行程式。畫面檔案任何人都能下載，不含資料；資料一律由 API 檢查登入。
+- 登入頁有嚴格的 CSP，不能使用外部檔案或行內程式。
 - `src/holiday-csv.ts` 只在自己的電腦與測試使用，不會部署。
 - 測試可用 `app.state.writeDelay` 讓並行請求一定交錯。沒有它，拿掉版本檢查測試也可能照樣通過。

@@ -3,6 +3,9 @@
  * 伺服器只收到計算後的金鑰，不會收到密碼。
  */
 
+/** 使用者代碼 */
+export const isCode = (code: string) => /^[a-z][a-z0-9]{0,19}$/.test(code);
+
 export const MIN_LENGTH = 10;
 export const MAX_LENGTH = 64;
 /** 最耗時的計算在使用者裝置上進行，不受 Workers 運算時間限制 */

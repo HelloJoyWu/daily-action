@@ -154,7 +154,7 @@ describe('WorksPage', () => {
       http.expectOne((r) => r.url === API + p).error(new ProgressEvent('error'));
     }
     await settle();
-    expect(text()).toContain('無法連線到後端 API');
+    expect(text()).toContain('無法連線');
     el().querySelector('button')!.click();
     await flush('/works', page([work('a')]));
     await flush('/works/unscheduled', page([]));

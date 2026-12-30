@@ -152,6 +152,14 @@ export const date: Rule<string> = (value, field) => {
   return value;
 };
 
+/** YYYY-MM */
+export const month: Rule<string> = (value, field) => {
+  if (typeof value !== 'string' || !isValidIsoDate(`${value}-01`)) {
+    throw new Invalid(`${field} 必須是有效的 YYYY-MM 月份`);
+  }
+  return value;
+};
+
 /** 編號一律以小寫保存與比對 */
 export const uuid: Rule<string> = (value, field) => {
   const s = typeof value === 'string' ? value.toLowerCase() : '';
@@ -221,6 +229,9 @@ export const offsetOf = ({
   pageSize: number;
 }) => Math.min((page - 1) * pageSize, Number.MAX_SAFE_INTEGER);
 
+/** 下載連結用來說明替誰下載，已在登入檢查時核對；各 API 不需要處理 */
+export const USER_PARAM = 'worklogUser';
+
 export function queryOf<R extends Record<string, Rule<unknown>>>(
   c: Context,
   rules: R,
@@ -228,7 +239,8 @@ export function queryOf<R extends Record<string, Rule<unknown>>>(
   const input: Record<string, unknown> = {};
   // 同一參數重複出現時不猜測要用哪一個
   for (const [key, values] of Object.entries(c.req.queries())) {
-    input[key] = values?.length === 1 ? values[0] : values;
+    if (key !== USER_PARAM)
+      input[key] = values?.length === 1 ? values[0] : values;
   }
   return parse(input, rules);
 }

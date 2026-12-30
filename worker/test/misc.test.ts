@@ -88,6 +88,23 @@ describe('錯誤轉換', () => {
     expect(e.status).toBe(500);
     expect(e.message).not.toContain('未儲存');
   });
+  it.each([
+    [
+      "Your account has exceeded D1's free tier daily row read limit. Upgrade to a paid plan or wait until tomorrow (midnight UTC) to continue.",
+      503,
+      '早上 8 點',
+    ],
+    [
+      'Your account has reached its daily D1 Free tier row write limit.',
+      503,
+      '早上 8 點',
+    ],
+    ['Exceeded maximum DB size.', 507, '通知管理者'],
+  ])('LIM-01：%s', (message, status, text) => {
+    const e = toAppError(new Error(`D1_ERROR: ${message}`));
+    expect(e.status).toBe(status);
+    expect(e.message).toContain(text);
+  });
   it('已知錯誤原樣回傳', () => {
     const known = new AppError(404, 'X', 'x');
     expect(toAppError(known)).toBe(known);

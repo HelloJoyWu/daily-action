@@ -61,6 +61,6 @@ describe('StatusPage', () => {
     http.expectOne('/api/v1.1/health').flush(null, { status: 0, statusText: 'Unknown Error' });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('無法連線到後端 API');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('無法連線');
   });
 });

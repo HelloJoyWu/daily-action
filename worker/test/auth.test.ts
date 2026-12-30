@@ -43,6 +43,8 @@ const PROTECTED: [method: string, path: string][] = [
   ['GET', '/holiday-calendar/coverage'],
   ['GET', '/holiday-calendar/holidays?year=2026'],
   ['GET', '/holiday-calendar/versions'],
+  ['GET', '/calendar?month=2026-12'],
+  ['GET', '/calendar/export?month=2026-12'],
   ['GET', '/not-exist'],
 ];
 
@@ -276,6 +278,8 @@ describe('登入與隔離', () => {
       ['GET', '/holiday-calendar/coverage'],
       ['GET', '/holiday-calendar/holidays?year=2026'],
       ['GET', '/holiday-calendar/versions'],
+      ['GET', '/calendar?month=2026-12'],
+      ['GET', '/calendar/export?month=2026-12'],
     ];
     // 新增 API 時兩份清單要一起更新
     expect(requests).toHaveLength(PROTECTED.length - 1);
@@ -293,7 +297,9 @@ describe('登入與隔離', () => {
           'LOGIN_REQUIRED',
         ]);
         expect(res.text).not.toContain('機密內容');
-        expect(res.cookies).toEqual([]);
+        // 清掉失效的登入，重新整理才會回到登入頁
+        expect(res.cookies).toHaveLength(2);
+        expect(res.cookies.every((x) => x.includes('Max-Age=0'))).toBe(true);
       }
       expect(await tables()).toEqual(before);
     };
@@ -330,23 +336,23 @@ describe('登入與隔離', () => {
     expect(main).not.toContain('Domain');
     expect(name).toMatch(/^worklog_user=amy;/);
     expect(name).not.toContain('HttpOnly');
-    const out = await app.post('/auth/logout', undefined, { as: null });
-    expect(out.status).toBe(204);
+    const out = await app.post('/logout', undefined, { as: null, root: true });
+    expect([out.status, out.headers.get('location')]).toEqual([303, '/login']);
     expect(out.cookies).toHaveLength(2);
     expect(out.cookies.every((c) => c.includes('Max-Age=0'))).toBe(true);
   });
 
   it('別的網站不能代為登入、登出或寫入', async () => {
     const headers = { 'sec-fetch-site': 'cross-site' };
-    for (const [path, as] of [
+    for (const [path, as, root] of [
       ['/auth/login', null],
-      ['/auth/logout', null],
+      ['/logout', null, true],
       ['/work-types', 'amy'],
-    ] as const) {
+    ] as [string, string | null, boolean?][]) {
       const res = await app.post(
         path,
         { name: 'X', color: '#000000' },
-        { as, headers },
+        { as, headers, root },
       );
       expect([res.status, res.body.code]).toEqual([403, 'CROSS_SITE']);
     }
