@@ -110,13 +110,16 @@ CR-2026-12-24-01 的代碼、密碼、鎖定、30 天期限、登出、分頁一
 
 在自己的電腦的 `worker` 資料夾執行，需要先登入 Cloudflare。朋友使用時電腦不必開著。
 
-`npm run cloud -- add｜password｜disable｜list｜deploy｜measure｜holidays｜backup｜restore｜import`（後四項屬於 M4-4）
+`npm run cloud -- add｜password｜disable｜list｜deploy｜holidays｜backup｜restore｜import｜rehearse｜trial｜measure`
 
 - `add` 建立資料庫、套用結構、匯入假日、產生密碼、部署。中途失敗可以重跑，不留下能登入但不完整的帳號。
-- `deploy` 先對所有資料庫套用結構更新，全部成功才更新程式。
+- `deploy` 先備份所有人，再對所有資料庫套用結構更新，全部成功才更新程式。
 - `backup` 把每個人的資料下載到自己的電腦。Cloudflare 另外保留[最近 7 天，可還原到任一分鐘](https://developers.cloudflare.com/d1/reference/time-travel/)。
-- `restore` 會直接覆蓋，先備份並要求輸入代碼確認。
-- `import` 匯入 MariaDB 的舊資料。目標已有資料就停止；匯入後核對每張表的筆數與每日時數總和，不符就整批退回。
+- 備份由程式讀出後產生，不使用 `wrangler d1 export`：實測它會把內容中的 `\n` 兩個字元變成換行。
+- `restore` 會直接覆蓋，先備份並要求輸入代碼確認。登入資料不在備份內，還原後密碼不變。
+- 還原與搬移時暫時移除資料庫觸發器，否則已刪除工作的紀錄會被擋下；結束前放回，並自行檢查單日上限。全部在同一個檔案執行，失敗就回到原狀。
+- `import` 直接讀取這台電腦的 MariaDB（設定取自 `backend/.env`），不修改它。內容相同的假日資料沿用新系統的版本，排程仍指向當時的版本。目標已有資料就停止；匯入後核對每張表的筆數與每日時數總和，不符就整批退回。
+- `rehearse` 用量測資料庫演練備份與還原，不碰任何人的資料。
 - 使用者代碼與資料庫編號的對照檔不進 Git。
 
 ## 隱私與安全

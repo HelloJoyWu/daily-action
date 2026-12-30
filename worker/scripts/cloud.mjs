@@ -5,6 +5,7 @@ import { createHmac, randomBytes, randomInt } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -20,7 +21,18 @@ import {
   passwordProblem,
 } from '../src/password-key.ts';
 import { buildSite } from './build-site.mjs';
+import { readLegacy } from './legacy-db.mjs';
 import { buildSyntheticCalendarCsv } from './synthetic-calendar.ts';
+import {
+  backupText,
+  COUNTS_SQL,
+  importLegacySql,
+  literal,
+  readTrailer,
+  restoreSql,
+  TABLES,
+  TRIGGERS_SQL,
+} from './transfer.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const args = process.argv.slice(2);
@@ -31,6 +43,11 @@ const [command, code, extra] = args;
 const DIR = `${ROOT}.cloud/${local ? 'local' : 'remote'}/`;
 const CONFIG = `${DIR}wrangler.json`;
 const MAX_PEOPLE = 10;
+/** 每個人保留最近幾份備份 */
+const KEEP_BACKUPS = 30;
+const HOLIDAYS = fileURLToPath(
+  new URL('../../data/holidays/', import.meta.url),
+);
 
 /** 只要求用得到的權限。wrangler 預設還會要求帳單、DNS、寄信等，這裡都不需要 */
 const SCOPES = [
@@ -92,6 +109,8 @@ function wrangler(argv, { capture = false, env = {} } = {}) {
   const r = spawnSync('npx', ['wrangler', ...argv], {
     cwd: ROOT,
     encoding: 'utf8',
+    // 預設 1 MB，備份的內容可能更大
+    maxBuffer: 1024 ** 3,
     stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
     env: {
       ...process.env,
@@ -111,7 +130,9 @@ function wrangler(argv, { capture = false, env = {} } = {}) {
 const target = () => [
   '--config',
   CONFIG,
-  ...(local ? ['--local', '--persist-to', `${DIR}state`] : ['--remote']),
+  ...(local
+    ? ['--local', '--persist-to', `${DIR}.wrangler/state`]
+    : ['--remote']),
 ];
 
 function sql(name, statement) {
@@ -135,6 +156,125 @@ function sql(name, statement) {
   } finally {
     rmSync(file, { force: true });
   }
+}
+
+/** 只讀。一次可以有多個敘述，讀到同一個時間點的資料，各自回傳資料列 */
+function queryAll(name, statements) {
+  const text = wrangler(
+    [
+      'd1',
+      'execute',
+      databaseName(name),
+      ...target(),
+      '--json',
+      '--command',
+      statements.join(';\n'),
+    ],
+    { capture: true },
+  );
+  const results = JSON.parse(text.slice(text.indexOf('[')));
+  if (results.length !== statements.length) stop('資料庫回傳的內容不完整');
+  return results.map((r) => r.results);
+}
+const query = (name, statement) => queryAll(name, [statement])[0];
+
+/** 已建立完成的人；量測帳號與建立到一半的不算 */
+const readyPeople = () =>
+  Object.entries(people())
+    .filter(([, { ready }]) => ready)
+    .map(([name]) => name);
+
+/** 先解析全部檔案，任何一份有問題就停止，什麼都不匯入 */
+async function readHolidays() {
+  const names = existsSync(HOLIDAYS)
+    ? readdirSync(HOLIDAYS)
+        .filter((f) => f.endsWith('.csv'))
+        .sort()
+    : [];
+  const files = [];
+  for (const fileName of names) {
+    try {
+      files.push({
+        fileName,
+        ...(await importSql({
+          content: readFileSync(HOLIDAYS + fileName),
+          fileName,
+          sourceUrl: 'https://data.gov.tw/dataset/14718',
+        })),
+      });
+    } catch (e) {
+      stop(`${fileName}：${e.message}`);
+    }
+  }
+  return files;
+}
+
+function importHolidays(name, files) {
+  if (!files.length) {
+    console.log(`data/holidays 沒有 CSV，${name} 還不能自動排程`);
+    return;
+  }
+  const existing = new Set(
+    query(
+      name,
+      'SELECT checksum_sha256 AS c FROM holiday_calendar_version',
+    ).map((v) => v.c),
+  );
+  for (const { fileName, calendar, checksum, sql: statements } of files) {
+    let status = '已經匯入過，沒有變更';
+    if (!existing.has(checksum)) {
+      sql(name, statements.join('\n'));
+      status = calendar.isComplete
+        ? '完整，已啟用'
+        : `不完整（缺 ${calendar.missingDateCount} 天），已保存但不啟用`;
+    }
+    console.log(`${name}　${fileName}　${calendar.year} 年：${status}`);
+  }
+}
+
+const backupDir = (name) => `${DIR}backups/${name}/`;
+const backupsOf = (name) =>
+  existsSync(backupDir(name))
+    ? readdirSync(backupDir(name))
+        .filter((f) => f.endsWith('.sql'))
+        .sort()
+    : [];
+
+function backup(name) {
+  const dir = backupDir(name);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const now = new Date();
+  // 檔名用台灣時間
+  const stamp = new Date(now.getTime() + 8 * 3_600_000)
+    .toISOString()
+    .slice(0, 19)
+    .replace(/[-:]/g, '')
+    .replace('T', '-');
+  const file = `${dir}${name}-${stamp}.sql`;
+  if (existsSync(file)) stop('同一秒已經備份過，請再執行一次');
+  // 不使用 wrangler d1 export：它會把內容中的「\\n」兩個字元變成換行
+  const [[counts], [{ migration }], ...tables] = queryAll(name, [
+    COUNTS_SQL,
+    'SELECT name AS migration FROM d1_migrations ORDER BY id DESC LIMIT 1',
+    ...TABLES.map((t) => `SELECT * FROM ${t}`),
+  ]);
+  const rows = Object.fromEntries(TABLES.map((t, i) => [t, tables[i]]));
+  if (TABLES.some((t) => rows[t].length !== counts[t]))
+    stop(`${name} 的備份不完整，請再執行一次`);
+  writeFileSync(
+    `${file}.tmp`,
+    backupText(rows, {
+      code: name,
+      createdAt: now.toISOString(),
+      migration,
+      counts,
+    }),
+    { mode: 0o600 },
+  );
+  renameSync(`${file}.tmp`, file);
+  for (const old of backupsOf(name).slice(0, -KEEP_BACKUPS)) rmSync(dir + old);
+  console.log(`已備份 ${name}：${file}`);
+  return file;
 }
 
 function needPerson() {
@@ -208,7 +348,7 @@ function randomPassword() {
   return [pick(), pick(), pick(), pick()].join('-');
 }
 
-function ask(question) {
+function ask(question, visible = false) {
   const rl = createInterface({
     input: process.stdin,
     output: process.stdout,
@@ -223,7 +363,7 @@ function ask(question) {
       resolve(answer);
     });
     // 輸入時不顯示密碼
-    rl._writeToOutput = () => {};
+    if (!visible) rl._writeToOutput = () => {};
     rl.on('close', () => answered || resolve(''));
   });
 }
@@ -243,7 +383,7 @@ async function savePassword(name, password, { quiet = false } = {}) {
   );
   if (quiet) return;
   console.log(
-    `\n把這兩項和網址傳給 ${name}：\n  使用者代碼：${name}\n  密碼：${password}\n密碼只顯示這一次。忘記時執行 npm run cloud -- password ${name}`,
+    `\n把這三項傳給 ${name}：\n  網址：${readJson('url.json')?.url ?? '（本機）'}\n  使用者代碼：${name}\n  密碼：${password}\n密碼只顯示這一次。忘記時執行 npm run cloud -- password ${name}`,
   );
 }
 
@@ -253,8 +393,10 @@ const commands = {
       stop('代碼只能用小寫英文與數字，以英文開頭，最多 20 個字');
     // 上次建立到一半的可以重跑；已完成的不能，避免意外換掉密碼
     if (people()[code]?.ready) stop(`${code} 已經存在`);
+    const holidays = await readHolidays();
     await ensureDatabase(code);
     await deploy();
+    importHolidays(code, holidays);
     // 最後才設定密碼：在這之前都不能登入
     await savePassword(code, randomPassword());
     writeJson('people.json', {
@@ -284,15 +426,85 @@ const commands = {
   },
   async deploy() {
     if (!Object.keys(people()).length) stop('還沒有任何使用者，請先執行 add');
+    writeConfig();
+    if (!local) for (const name of readyPeople()) backup(name);
     await deploy();
   },
   list() {
     const list = Object.entries(people());
     if (!list.length) console.log('還沒有任何使用者');
-    for (const [name, { ready }] of list)
-      console.log(
-        `${name}　${ready ? '已建立' : '建立到一半，請再執行一次 add'}`,
-      );
+    const url = readJson('url.json')?.url;
+    if (url) console.log(`網址：${url}`);
+    for (const [name, { ready }] of list) {
+      const status =
+        name === 'trial'
+          ? '量測用'
+          : ready
+            ? `已建立　最近備份：${backupsOf(name).at(-1) ?? '沒有'}`
+            : '建立到一半，請再執行一次 add';
+      console.log(`${name}　${status}`);
+    }
+  },
+  /** 替所有人匯入 data/holidays 的官方假日。重複執行沒有影響 */
+  async holidays() {
+    const files = await readHolidays();
+    if (!files.length) stop('data/holidays 沒有 CSV');
+    writeConfig();
+    for (const name of readyPeople()) importHolidays(name, files);
+  },
+  backup() {
+    if (code) needPerson();
+    writeConfig();
+    for (const name of code ? [code] : readyPeople()) backup(name);
+  },
+  async restore() {
+    needPerson();
+    if (!extra || !existsSync(extra))
+      stop(`找不到備份檔：${extra ?? '（未指定）'}`);
+    // 先讀進來：還原前的備份會清掉最舊的檔案，可能正好是這一份
+    const text = readFileSync(extra, 'utf8');
+    const info = readTrailer(text);
+    if (info.code !== code) stop(`這是 ${info.code} 的備份，不是 ${code} 的`);
+    writeConfig();
+    const [{ migration }] = query(
+      code,
+      'SELECT name AS migration FROM d1_migrations ORDER BY id DESC LIMIT 1',
+    );
+    if (info.migration > migration)
+      stop('備份比目前的資料庫新，請先執行 deploy');
+    console.log(
+      `會用 ${info.createdAt} 的備份取代 ${code} 目前的全部資料（${info.counts.work} 項工作、${info.counts.daily_record} 筆紀錄）。密碼不變。取代前會先備份一次。`,
+    );
+    if ((await ask(`確定的話請輸入 ${code}：`, true)) !== code)
+      stop('已取消，資料沒有變動');
+    backup(code);
+    sql(code, restoreSql(text, info, query(code, TRIGGERS_SQL)));
+    console.log(`已還原 ${code}`);
+  },
+  /** 舊系統（這台電腦的 MariaDB）的資料搬到新系統，只能搬到沒有資料的人 */
+  async import() {
+    needPerson();
+    const { source, data } = await readLegacy();
+    writeConfig();
+    const { sql: statements } = importLegacySql(
+      data,
+      query(
+        code,
+        'SELECT id, year, checksum_sha256 AS checksum, is_active AS isActive FROM holiday_calendar_version',
+      ),
+      query(code, TRIGGERS_SQL),
+    );
+    const [counts] = query(code, COUNTS_SQL);
+    if (counts.work_type || counts.work || counts.daily_record)
+      stop(`${code} 已經有資料，不能搬移。沒有任何改變`);
+    console.log(
+      `從 ${source} 讀到：${data.work_type.length} 個工作類型、${data.work.length} 項工作（含已刪除）、${data.planned_date.length} 筆排程（含已取消）、${data.daily_record.length} 筆紀錄。\n會搬到 ${code}。舊系統的資料不會改變，搬完後兩邊不同步。`,
+    );
+    if ((await ask(`確定的話請輸入 ${code}：`, true)) !== code)
+      stop('已取消，資料沒有變動');
+    sql(code, statements);
+    console.log('已搬移，筆數與每天的時數總和都和舊系統相同');
+    backup(code);
   },
   dev() {
     if (!local) stop('dev 只能搭配 --local');
@@ -303,7 +515,7 @@ const commands = {
       '--config',
       CONFIG,
       '--persist-to',
-      `${DIR}state`,
+      `${DIR}.wrangler/state`,
       '--port',
       '8787',
     ]);
@@ -312,6 +524,61 @@ const commands = {
     needPerson();
     if (!extra) stop('請在代碼後面加上網址');
     await measure(code, await ask(`${code} 的密碼：`), extra);
+  },
+  /** 用量測資料庫演練備份與還原，不碰任何人的資料。確認失敗時真的會全部退回 */
+  async rehearse() {
+    const name = 'trial';
+    await ensureDatabase(name);
+    await deploy();
+    const everything = () =>
+      JSON.stringify(
+        queryAll(
+          name,
+          TABLES.map((t) => `SELECT * FROM ${t} ORDER BY 1, 2`),
+        ),
+      );
+    const check = (title, ok) => {
+      if (!ok) stop(`演練失敗：${title}`);
+      console.log(`通過：${title}`);
+    };
+    try {
+      sql(name, CLEAR_WORKS);
+      sql(name, SAMPLE_MONTH);
+      // 容易在匯出、匯入時被改壞的內容，以及已刪除工作的紀錄
+      sql(
+        name,
+        `UPDATE daily_record SET content = ${literal('第一行\n第二行 \\n \'單引號\' ;-- "雙" \t😀')} WHERE id = 'r1';
+UPDATE work SET deleted_at = 't' WHERE id = 'w0';`,
+      );
+      const saved = everything();
+      const text = readFileSync(backup(name), 'utf8');
+      const info = readTrailer(text);
+      sql(name, "DELETE FROM daily_record WHERE id < 'r2';");
+      const changed = everything();
+      check('刪除部分資料', changed !== saved);
+
+      const triggers = query(name, TRIGGERS_SQL);
+      const wrong = { ...info, counts: { ...info.counts, work: 999 } };
+      let failed = false;
+      try {
+        sql(name, restoreSql(text, wrong, triggers));
+      } catch {
+        failed = true;
+      }
+      check('有問題的備份會被拒絕', failed);
+      check('被拒絕後資料完全沒有改變', everything() === changed);
+
+      sql(name, restoreSql(text, info, triggers));
+      check('還原後與備份時完全相同', everything() === saved);
+      check(
+        '資料庫的規則都還在',
+        JSON.stringify(query(name, TRIGGERS_SQL)) === JSON.stringify(triggers),
+      );
+    } finally {
+      sql(name, CLEAR_WORKS);
+      rmSync(backupDir(name), { recursive: true, force: true });
+    }
+    console.log('\n演練完成，全部通過');
   },
   /** 一次做完：登入 Cloudflare、部署、量測，結果存成檔案。量測帳號最後停用 */
   async trial() {
@@ -711,7 +978,12 @@ if (!Object.hasOwn(commands, command ?? '')) {
   password <代碼>        換密碼（忘記、外流、恢復已停用的人）
   disable <代碼>         停用，立刻無法登入，資料保留
   list                   列出所有人
-  deploy                 更新所有資料庫結構，再更新程式
+  deploy                 備份所有人，更新資料庫結構，再更新程式
+  holidays               替所有人匯入 data/holidays 的假日 CSV
+  backup [代碼]          下載備份到這台電腦，每人保留最近 30 份
+  restore <代碼> <備份檔>  用備份取代目前的資料，密碼不變
+  import <代碼>          把這台電腦舊系統的資料搬過去，只能搬到沒有資料的人
+  rehearse               用量測資料庫演練備份與還原，不碰任何人的資料
   trial                  一次做完登入 Cloudflare、部署與量測，結果存成檔案
   measure <代碼> <網址>  重複執行常用操作，回報運算時間
   dev                    在這台電腦啟動（只能搭配 --local）
@@ -721,7 +993,8 @@ if (!Object.hasOwn(commands, command ?? '')) {
 try {
   await commands[command]();
 } catch (e) {
-  if (!(e instanceof Stop)) throw e;
+  // 預期的問題只顯示說明；其他的顯示完整內容，方便查原因
+  if (!(e instanceof Stop) && e.constructor !== Error) throw e;
   console.error(`錯誤：${e.message}`);
   process.exitCode = 1;
 }

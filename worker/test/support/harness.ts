@@ -105,6 +105,11 @@ export async function startApp(codes = ['amy', 'ben']) {
     );
   }
 
+  async function batch(statements: string[], code?: string) {
+    const d1 = await db(code);
+    await d1.batch(statements.map((x) => d1.prepare(x)));
+  }
+
   let importSeq = 0;
   /** 匯入自製的假日資料。每次備註不同，因此都是新版本 */
   async function importYear(
@@ -126,8 +131,7 @@ export async function startApp(codes = ['amy', 'ben']) {
       content: new TextEncoder().encode(csv),
       fileName: `it's.csv`,
     });
-    const d1 = await db(code);
-    await d1.batch(sql.map((s) => d1.prepare(s)));
+    await batch(sql, code);
     return versionId;
   }
 
@@ -206,6 +210,7 @@ export async function startApp(codes = ['amy', 'ben']) {
     enter,
     keyFor,
     setPassword,
+    batch,
     importYear,
     importCsv,
     get: <T = any>(path: string, o?: Options) => send<T>('GET', path, o),
