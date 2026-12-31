@@ -1,5 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { deriveKey, ITERATIONS, passwordProblem } from '../src/password-key.ts';
+import {
+  deriveKey,
+  ITERATIONS,
+  newSalt,
+  passwordProblem,
+} from '../src/password-key.ts';
 import { cookieOf, startApp, type App } from './support/harness.ts';
 
 const DAY = 86_400_000;
@@ -45,6 +51,7 @@ const PROTECTED: [method: string, path: string][] = [
   ['GET', '/holiday-calendar/versions'],
   ['GET', '/profile'],
   ['PATCH', '/profile'],
+  ['POST', '/password'],
   ['GET', '/calendar?month=2026-12'],
   ['GET', '/calendar/export?month=2026-12'],
   ['GET', '/not-exist'],
@@ -283,6 +290,15 @@ describe('登入與隔離', () => {
       ['GET', '/holiday-calendar/versions'],
       ['GET', '/profile'],
       ['PATCH', '/profile', { displayName: 'x' }],
+      [
+        'POST',
+        '/password',
+        {
+          currentKey: await app.keyFor('amy', 'amy-password'),
+          salt: '0'.repeat(32),
+          key: '0'.repeat(64),
+        },
+      ],
       ['GET', '/calendar?month=2026-12'],
       ['GET', '/calendar/export?month=2026-12'],
     ];
@@ -409,6 +425,111 @@ describe('AUTH-02：連續輸錯', () => {
     );
     expect(all.filter((r) => r.status === 401)).toHaveLength(5);
     expect(all.filter((r) => r.status === 429)).toHaveLength(35);
+  });
+});
+
+describe('自己改密碼', () => {
+  const change = async (
+    current: string,
+    next: string,
+    o: { cookie?: string } = {},
+  ) => {
+    const salt = newSalt();
+    const body = {
+      currentKey: await app.keyFor('amy', current),
+      salt,
+      key: await deriveKey(next, salt, ITERATIONS),
+    };
+    return app.post('/password', body, {
+      as: null,
+      headers: {
+        'x-worklog-user': 'amy',
+        cookie: o.cookie ?? (await app.enter('amy', 'amy-password')),
+      },
+    });
+  };
+  const works = async (cookie: string) =>
+    (
+      await app.get('/health', {
+        as: null,
+        headers: { cookie, 'x-worklog-user': 'amy' },
+      })
+    ).status === 200;
+
+  it('改完用新密碼登入；這個瀏覽器不必重新登入，其他裝置立刻失效', async () => {
+    const [mine, other] = [
+      await app.enter('amy', 'amy-password'),
+      await app.enter('amy', 'amy-password'),
+    ];
+    // 登入兩天後：每日順延不能把舊的登入蓋回來
+    at(2 * DAY);
+    const res = await change('amy-password', '我的新密碼-好記', {
+      cookie: mine,
+    });
+    expect([res.status, res.cookies.length]).toEqual([204, 2]);
+    expect(await works(cookieOf(res))).toBe(true);
+    expect(await works(mine)).toBe(false);
+    expect(await works(other)).toBe(false);
+    expect((await app.login('amy', 'amy-password')).status).toBe(401);
+    // 測試工具會減少計算次數，這裡要照後端回傳的正式次數
+    const { salt, iterations } = (
+      await app.get('/auth/salt?code=amy', { as: null })
+    ).body;
+    expect(iterations).toBe(ITERATIONS);
+    const key = await deriveKey('我的新密碼-好記', salt, iterations);
+    const login = { code: 'amy', key };
+    expect((await app.post('/auth/login', login, { as: null })).status).toBe(
+      200,
+    );
+    expect((await app.login('ben', 'ben-password')).status).toBe(200);
+  });
+
+  it('目前的密碼不對：不改變；錯 5 次後正確的也不行，登入也一起鎖住', async () => {
+    const cookie = await app.enter('amy', 'amy-password');
+    const before = await app.query('SELECT salt, verifier FROM account');
+    for (let i = 0; i < 5; i++) {
+      const res = await change('wrong-password', 'new-password', { cookie });
+      expect([res.status, res.body.code]).toEqual([422, 'PASSWORD_INCORRECT']);
+      expect(res.cookies).toEqual([]);
+    }
+    const res = await change('amy-password', 'new-password', { cookie });
+    expect([res.status, res.body.code]).toEqual([429, 'LOGIN_LOCKED']);
+    expect((await app.login('amy', 'amy-password')).status).toBe(429);
+    expect(await app.query('SELECT salt, verifier FROM account')).toEqual(
+      before,
+    );
+    expect(await works(cookie)).toBe(true);
+  });
+
+  it('同時改兩次只有一次成功', async () => {
+    const cookie = await app.enter('amy', 'amy-password');
+    const all = await Promise.all(
+      ['first-password', 'second-password'].map((p) =>
+        change('amy-password', p, { cookie }),
+      ),
+    );
+    expect(all.map((r) => r.status).sort()).toEqual([204, 401]);
+  });
+
+  it.each([
+    {},
+    { salt: 'x' },
+    { key: 'A'.repeat(64) },
+    { key: null },
+    { password: 'x' },
+  ])('%j 回 400', async (extra) => {
+    const good = { currentKey: '0'.repeat(64), salt: '0'.repeat(32) };
+    const res = await app.post('/password', { ...good, ...extra });
+    expect([res.status, res.body.code]).toEqual([400, 'VALIDATION_ERROR']);
+  });
+
+  it('前端的密碼計算與後端完全相同', () => {
+    const read = (path: string) =>
+      readFileSync(new URL(path, import.meta.url), 'utf8');
+    const strip = (s: string) => s.replace(/[\s,]/g, '');
+    expect(strip(read('../../frontend/src/app/core/password-key.ts'))).toBe(
+      strip(read('../src/password-key.ts')),
+    );
   });
 });
 

@@ -200,6 +200,17 @@ export class ApiService {
     return this.http.patch<ProfileResponse>(`${API_BASE}/profile`, change);
   }
 
+  /** 計算目前密碼的金鑰需要的參數 */
+  passwordSalt(code: string): Observable<{ salt: string; iterations: number }> {
+    return this.http.get<{ salt: string; iterations: number }>(`${API_BASE}/auth/salt`, {
+      params: { code },
+    });
+  }
+
+  changePassword(body: { currentKey: string; salt: string; key: string }): Observable<void> {
+    return this.http.post<void>(`${API_BASE}/password`, body);
+  }
+
   health(): Observable<HealthResponse> {
     return this.http.get<HealthResponse>(`${API_BASE}/health`);
   }

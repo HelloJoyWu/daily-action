@@ -10,16 +10,16 @@ Cloudflare Workers＋D1。規則與範圍見 [M4 契約](../docs/spec/M4-Cloudfl
 
 朋友使用時，你的電腦不必開著。以下指令只有你要管理時才需要。
 
-| 要做什麼             | 指令                                                              |
-| -------------------- | ----------------------------------------------------------------- |
-| 新增一個人           | `npm run cloud -- add amy`，把顯示的網址、代碼、密碼傳給對方      |
-| 忘記密碼、密碼外流   | `npm run cloud -- password amy`                                   |
-| 停用                 | `npm run cloud -- disable amy`，資料保留                          |
-| 看有哪些人、最近備份 | `npm run cloud -- list`                                           |
-| **備份所有人**       | `npm run cloud -- backup`，建議每週一次                           |
-| 還原                 | `npm run cloud -- restore amy .cloud/remote/backups/amy/檔名.sql` |
-| 匯入新年度假日       | CSV 放到 `data/holidays`，執行 `npm run cloud -- holidays`        |
-| 更新程式             | `npm run cloud -- deploy`，會先備份                               |
+| 要做什麼                                             | 指令                                                              |
+| ---------------------------------------------------- | ----------------------------------------------------------------- |
+| 新增一個人                                           | `npm run cloud -- add amy`，把顯示的網址、代碼、密碼傳給對方      |
+| 忘記密碼、密碼外流（記得密碼的人可以自己在設定頁改） | `npm run cloud -- password amy`                                   |
+| 停用                                                 | `npm run cloud -- disable amy`，資料保留                          |
+| 看有哪些人、最近備份                                 | `npm run cloud -- list`                                           |
+| **備份所有人**                                       | `npm run cloud -- backup`，建議每週一次                           |
+| 還原                                                 | `npm run cloud -- restore amy .cloud/remote/backups/amy/檔名.sql` |
+| 匯入新年度假日                                       | CSV 放到 `data/holidays`，執行 `npm run cloud -- holidays`        |
+| 更新程式                                             | `npm run cloud -- deploy`，會先備份                               |
 
 最多 10 個資料庫，量測用的 `trial` 也算一個，因此最多 9 個人。
 

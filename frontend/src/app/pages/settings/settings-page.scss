@@ -93,3 +93,16 @@ legend,
     }
   }
 }
+
+.fields {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+
+  label {
+    display: grid;
+    gap: 6px;
+    width: 100%;
+    max-width: 320px;
+  }
+}

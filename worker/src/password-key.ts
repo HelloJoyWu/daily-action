@@ -1,7 +1,11 @@
 /**
- * 密碼規則與金鑰計算。瀏覽器登入頁與管理指令（Node.js）使用同一份；
+ * 密碼規則與金鑰計算。登入頁、設定頁與管理指令（Node.js）使用相同的內容；
+ * frontend/src/app/core/password-key.ts 是同一份副本，由測試確認一致。
  * 伺服器只收到計算後的金鑰，不會收到密碼。
  */
+
+/** 新密碼用的隨機值 */
+export const newSalt = () => toHex(crypto.getRandomValues(new Uint8Array(16)));
 
 /** 使用者代碼 */
 export const isCode = (code: string) => /^[a-z][a-z0-9]{0,19}$/.test(code);

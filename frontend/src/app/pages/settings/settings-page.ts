@@ -4,10 +4,11 @@ import { AVATARS } from '../../core/avatars';
 import { Profile } from '../../core/profile';
 import { WeekStart, WeekStartDay } from '../../core/week-start';
 import { Avatar } from '../../shared/avatar';
+import { PasswordForm } from './password-form';
 
 @Component({
   selector: 'app-settings-page',
-  imports: [Avatar],
+  imports: [Avatar, PasswordForm],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.scss',
 })

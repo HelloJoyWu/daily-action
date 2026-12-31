@@ -1,6 +1,12 @@
 // quick 版不預先編譯路由，冷啟動的運算時間較少；朋友偶爾才用，冷啟動是常見情況
 import { Hono } from 'hono/quick';
-import { auth, clearLogin, requireLogin, sameSiteOnly } from './auth.ts';
+import {
+  auth,
+  changePassword,
+  clearLogin,
+  requireLogin,
+  sameSiteOnly,
+} from './auth.ts';
 import { calendar } from './calendar.ts';
 import { dailyRecords, listByWork } from './daily-records.ts';
 import type { Ctx, Env } from './env.ts';
@@ -69,6 +75,7 @@ export function createApp(now: (c: Ctx) => Date = () => new Date()) {
   api.use(requireLogin);
   api.get('/health', health);
   api.route('/profile', profile);
+  api.post('/password', changePassword);
   api.route('/work-types', workTypes);
   api.route('/daily-records', dailyRecords);
   api.route('/works', works);

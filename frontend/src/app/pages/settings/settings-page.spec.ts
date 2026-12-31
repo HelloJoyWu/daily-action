@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ITERATIONS, deriveKey } from '../../core/password-key';
 import { calendarMonth, dayView, holidays, page } from '../../testing/fixtures';
 import { PageDriver, freezeToday } from '../../testing/page-driver';
 
@@ -145,6 +146,69 @@ describe('SettingsPage', () => {
       await d.click('重新載入');
       await d.reply('GET', '/profile', { displayName: null, avatar: null });
       expect(field(d)).not.toBeNull();
+    });
+  });
+
+  describe('改密碼', () => {
+    const openAs = async () => {
+      document.cookie = 'worklog_user=amy; Path=/';
+      const d = await reopen('/settings');
+      await d.reply('GET', '/profile', { displayName: null, avatar: null });
+      return d;
+    };
+    const fill = async (d: PageDriver, current: string, next: string, again = next) => {
+      await d.type('#current-password', current);
+      await d.type('#new-password', next);
+      await d.type('#new-password-again', again);
+      await d.click('更換密碼');
+    };
+    const values = (d: PageDriver) =>
+      [...d.el.querySelectorAll<HTMLInputElement>('input[type=password]')].map((i) => i.value);
+    /** 計算金鑰需要時間，等到請求送出 */
+    const sent = (d: PageDriver) =>
+      vi.waitFor(
+        () => d.http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/password')),
+        10_000,
+      );
+
+    it('送出的是金鑰，不含密碼；成功後清空欄位', async () => {
+      vi.useRealTimers();
+      const d = await openAs();
+      await fill(d, 'old-password', '好記的新密碼 一二三');
+      await d.reply('GET', '/auth/salt', { salt: 'a'.repeat(32), iterations: 1000 });
+      const req = await sent(d);
+      const body = req.request.body as Record<string, string>;
+      expect(Object.keys(body).sort()).toEqual(['currentKey', 'key', 'salt']);
+      expect(body['currentKey']).toBe(await deriveKey('old-password', 'a'.repeat(32), 1000));
+      expect(body['key']).toBe(await deriveKey('好記的新密碼 一二三', body['salt'], ITERATIONS));
+      req.flush(null, { status: 204, statusText: 'x' });
+      await vi.waitFor(() => expect(d.text).toContain('密碼已更換'), 5_000);
+      expect(values(d)).toEqual(['', '', '']);
+    }, 30_000);
+
+    it('目前的密碼不對：顯示原因，保留輸入的內容', async () => {
+      vi.useRealTimers();
+      const d = await openAs();
+      await fill(d, 'wrong-password', 'new-password');
+      await d.reply('GET', '/auth/salt', { salt: 'a'.repeat(32), iterations: 1000 });
+      (await sent(d)).flush(
+        { code: 'PASSWORD_INCORRECT', message: '目前的密碼不正確。' },
+        { status: 422, statusText: 'x' },
+      );
+      await vi.waitFor(() => expect(d.alerts).toEqual(['目前的密碼不正確。']), 5_000);
+      expect(values(d)).toEqual(['wrong-password', 'new-password', 'new-password']);
+    }, 30_000);
+
+    it.each([
+      ['', 'new-password', 'new-password', '請輸入目前的密碼。'],
+      ['old-password', 'short', 'short', '新密碼至少要 10 個字。'],
+      ['old-password', 'new-password', 'new-passwordd', '兩次輸入的新密碼不一樣。'],
+      ['old-password', 'old-password', 'old-password', '新密碼和目前的一樣。'],
+    ])('不能送出：%s／%s／%s', async (current, next, again, message) => {
+      const d = await openAs();
+      await fill(d, current, next, again);
+      expect(d.alerts).toEqual([message]);
+      d.http.expectNone((r) => r.url.includes('salt') || r.method === 'POST');
     });
   });
 

@@ -78,4 +78,8 @@
     <p class="hint">選了就會儲存，只記在這個瀏覽器。換手機或電腦時要再選一次。</p>
     <p class="status" role="status">{{ message() }}</p>
   </section>
+
+  @if (profile.editable()) {
+    <app-password-form class="card section" [code]="profile.code!" />
+  }
 </main>
